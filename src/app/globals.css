@@ -1,0 +1,699 @@
+@import "tailwindcss";
+
+:root {
+  --background: #f3f5f7;
+  --foreground: #334155;
+  --ojs-primary: #007ab2;
+  --ojs-sidebar: #1a2b3c;
+  --ojs-header: #101c2a;
+  --ojs-border: #cbd5e1;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family:
+    "Noto Sans",
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+  font-size: 13px; /* OJS default is small/dense */
+}
+
+/* OJS Utilitarian Components */
+
+/* Tables */
+.ojs-table {
+  @apply w-full text-left border-collapse bg-white;
+}
+
+.ojs-table th {
+  @apply bg-[#f8fafc] border-b border-slate-300 px-4 py-2 text-[11px] font-black uppercase tracking-widest text-slate-500;
+}
+
+.ojs-table td {
+  @apply border-b border-slate-100 px-4 py-3 align-top;
+}
+
+/* Cards (Boxes in OJS terminology) */
+.ojs-box {
+  @apply bg-white border border-slate-300 rounded-sm shadow-none overflow-hidden;
+}
+
+.ojs-box-header {
+  @apply bg-[#f1f5f9] border-b border-slate-300 px-4 py-2 text-[11px] font-bold uppercase tracking-[0.05em] text-slate-700;
+}
+
+/* Form Elements */
+.ojs-input-wrapper {
+  @apply relative w-full;
+}
+
+.ojs-input-wrapper > .ojs-input {
+  @apply pl-10;
+}
+
+.ojs-input-wrapper > svg:first-child,
+.ojs-input-wrapper > .lucide:first-child {
+  @apply absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400;
+}
+
+.ojs-input {
+  @apply w-full px-3 py-2 bg-white border border-slate-300 rounded-sm text-sm outline-none focus:border-indigo-500 transition-colors;
+}
+
+.ojs-btn {
+  @apply px-4 py-1.5 text-[11px] font-bold uppercase tracking-widest rounded-sm border transition-all;
+}
+
+.ojs-btn-primary {
+  @apply bg-[#007ab2] text-white border-[#006696] hover:bg-[#006696];
+}
+
+.ojs-btn-secondary {
+  @apply bg-white text-slate-700 border-slate-300 hover:bg-slate-50;
+}
+
+/* Layout Utilities */
+.dense-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 1px;
+  background-color: var(--ojs-border);
+}
+
+.dense-grid > * {
+  background-color: white;
+  padding: 1.5rem;
+}
+
+/* Remove All Fancy Effects */
+.glass,
+.shadow-premium,
+.animate-float {
+  display: none !important; /* Force removal of legacy marketing elements */
+}
+
+/* ========================================
+   RESPONSIVE DESIGN UTILITIES
+   Mobile-First Approach
+   ======================================== */
+
+/* Prevent horizontal scrolling on all screen sizes */
+html, body {
+  overflow-x: hidden;
+  max-width: 100vw;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+/* Touch-friendly tap targets (minimum 44x44px) */
+.touch-manipulation {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  min-height: 44px;
+  min-width: 44px;
+}
+
+button, a, input, select, textarea {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: rgba(0, 0, 0, 0.1);
+}
+
+/* Responsive Images */
+img {
+  max-width: 100%;
+  height: auto;
+}
+
+/* Responsive Typography */
+@media (max-width: 640px) {
+  body {
+    font-size: 14px;
+  }
+  
+  h1 {
+    font-size: 1.75rem;
+    line-height: 1.2;
+  }
+  
+  h2 {
+    font-size: 1.5rem;
+    line-height: 1.3;
+  }
+  
+  h3 {
+    font-size: 1.25rem;
+    line-height: 1.4;
+  }
+}
+
+/* Mobile-Friendly Spacing */
+@media (max-width: 768px) {
+  .max-w-\[1200px\],
+  .max-w-\[1000px\],
+  .max-w-7xl {
+    padding-left: 1rem;
+    padding-right: 1rem;
+  }
+}
+
+/* Responsive Grid Utilities */
+.responsive-grid-1-2-4 {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1.5rem;
+}
+
+@media (min-width: 640px) {
+  .responsive-grid-1-2-4 {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (min-width: 1024px) {
+  .responsive-grid-1-2-4 {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+/* Stack Sidebar on Mobile */
+@media (max-width: 1023px) {
+  .lg\:grid-cols-\[1fr_300px\],
+  .lg\:grid-cols-\[280px_1fr\],
+  .lg\:grid-cols-12 {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+/* Mobile Drawer Animations */
+@keyframes slideInRight {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes slideInUp {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Smooth Scrolling */
+html {
+  scroll-behavior: smooth;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Focus Visible for Accessibility */
+*:focus-visible {
+  outline: 2px solid #007ab2;
+  outline-offset: 2px;
+}
+
+/* Mobile-Optimized Tables */
+@media (max-width: 640px) {
+  .ojs-table {
+    font-size: 12px;
+  }
+  
+  .ojs-table th,
+  .ojs-table td {
+    padding: 0.5rem;
+  }
+}
+
+/* Responsive Prose (Article Content) */
+@media (max-width: 640px) {
+  .prose {
+    font-size: 0.95rem;
+  }
+  
+  .prose img {
+    margin-left: -1rem;
+    margin-right: -1rem;
+    width: calc(100% + 2rem);
+    max-width: calc(100% + 2rem);
+  }
+}
+
+/* Safe Area Insets for Notched Devices */
+@supports (padding: max(0px)) {
+  body {
+    padding-left: max(0px, env(safe-area-inset-left));
+    padding-right: max(0px, env(safe-area-inset-right));
+  }
+}
+
+/* Truncate Text Utility */
+.truncate-2-lines {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.truncate-3-lines {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* ========================================
+   DASHBOARD RESPONSIVE DESIGN
+   ======================================== */
+
+/* Mobile Table to Card Layout */
+@media (max-width: 768px) {
+  .ojs-table {
+    display: block;
+    overflow-x: auto;
+  }
+  
+  /* Convert table to cards on mobile */
+  .responsive-table {
+    display: block;
+  }
+  
+  .responsive-table thead {
+    display: none;
+  }
+  
+  .responsive-table tbody {
+    display: block;
+  }
+  
+  .responsive-table tr {
+    display: block;
+    margin-bottom: 1rem;
+    background: white;
+    border: 1px solid #e2e8f0;
+    border-radius: 0.25rem;
+    padding: 1rem;
+  }
+  
+  .responsive-table td {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.75rem 0;
+    border-bottom: 1px solid #f1f5f9;
+  }
+  
+  .responsive-table td:last-child {
+    border-bottom: none;
+  }
+  
+  .responsive-table td::before {
+    content: attr(data-label);
+    font-weight: bold;
+    text-transform: uppercase;
+    font-size: 0.75rem;
+    color: #64748b;
+    flex-shrink: 0;
+    margin-right: 1rem;
+  }
+}
+
+/* Mobile Form Stacking */
+@media (max-width: 768px) {
+  .dashboard-form .form-row {
+    flex-direction: column !important;
+  }
+  
+  .dashboard-form .form-col {
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+  
+  .dashboard-form label {
+    display: block;
+    margin-bottom: 0.5rem;
+  }
+  
+  .dashboard-form input,
+  .dashboard-form select,
+  .dashboard-form textarea {
+    width: 100%;
+  }
+}
+
+/* Full-Screen Modals on Mobile */
+@media (max-width: 768px) {
+  .modal-container {
+    position: fixed;
+    inset: 0;
+    margin: 0;
+    max-width: 100%;
+    max-height: 100%;
+    border-radius: 0;
+    width: 100%;
+    height: 100%;
+  }
+  
+  .modal-content {
+    max-height: calc(100vh - 4rem);
+    overflow-y: auto;
+  }
+  
+  .modal-header {
+    position: sticky;
+    top: 0;
+    background: white;
+    z-index: 10;
+    border-bottom: 1px solid #e2e8f0;
+  }
+}
+
+/* Dashboard Grid Responsiveness */
+.dashboard-grid {
+  display: grid;
+  gap: 1.5rem;
+}
+
+@media (min-width: 640px) {
+  .dashboard-grid-2 {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (min-width: 1024px) {
+  .dashboard-grid-3 {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  
+  .dashboard-grid-4 {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+/* Dashboard Cards */
+.dashboard-card {
+  background: white;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.25rem;
+  padding: 1.5rem;
+}
+
+@media (max-width: 640px) {
+  .dashboard-card {
+    padding: 1rem;
+  }
+}
+
+/* Touch-Friendly Dashboard Buttons */
+@media (max-width: 768px) {
+  .ojs-btn {
+    padding: 0.75rem 1rem;
+    min-height: 44px;
+    font-size: 0.875rem;
+  }
+  
+  .dashboard-action-buttons {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    width: 100%;
+  }
+  
+  .dashboard-action-buttons button,
+  .dashboard-action-buttons a {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+/* Responsive Dashboard Stats */
+.dashboard-stats {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1rem;
+}
+
+@media (min-width: 640px) {
+  .dashboard-stats {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (min-width: 1024px) {
+  .dashboard-stats {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+.dashboard-stat-card {
+  background: white;
+  border: 1px solid #e2e8f0;
+  padding: 1.5rem;
+  border-radius: 0.25rem;
+}
+
+@media (max-width: 640px) {
+  .dashboard-stat-card {
+    padding: 1rem;
+  }
+}
+
+/* Responsive Tabs */
+@media (max-width: 768px) {
+  .dashboard-tabs {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  
+  .dashboard-tabs::-webkit-scrollbar {
+    display: none;
+  }
+  
+  .dashboard-tab {
+    white-space: nowrap;
+    min-width: auto;
+    padding: 0.75rem 1rem;
+  }
+}
+
+/* Responsive Breadcrumbs */
+@media (max-width: 640px) {
+  .breadcrumbs {
+    font-size: 0.75rem;
+    overflow-x: auto;
+    white-space: nowrap;
+    -webkit-overflow-scrolling: touch;
+  }
+  
+  .breadcrumbs::-webkit-scrollbar {
+    height: 2px;
+  }
+}
+
+/* Dashboard Content Wrapper */
+.dashboard-content {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+/* Responsive File Upload */
+@media (max-width: 640px) {
+  .file-upload-area {
+    padding: 2rem 1rem;
+  }
+  
+  .file-upload-text {
+    font-size: 0.875rem;
+  }
+}
+
+/* Mobile-Friendly Dropdown Menus */
+@media (max-width: 768px) {
+  .dropdown-menu {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    top: auto;
+    transform: none;
+    border-radius: 1rem 1rem 0 0;
+    max-height: 70vh;
+    overflow-y: auto;
+  }
+}
+
+/* Responsive Editor Toolbar */
+@media (max-width: 768px) {
+  .editor-toolbar {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  
+  .editor-toolbar button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+/* Dashboard Sidebar Content Adjustments */
+@media (max-width: 1023px) {
+  .dashboard-main-content {
+    padding-left: 0 !important;
+  }
+}
+
+/* Responsive Data Tables */
+@media (max-width: 1024px) {
+  .data-table-wrapper {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  
+  .data-table {
+    min-width: 600px;
+  }
+}
+
+/* Touch-Friendly Checkboxes and Radio Buttons */
+@media (max-width: 768px) {
+  input[type="checkbox"],
+  input[type="radio"] {
+    width: 20px;
+    height: 20px;
+    min-width: 20px;
+    min-height: 20px;
+  }
+  
+  label {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.5rem 0;
+  }
+}
+
+/* Responsive Settings Panels */
+@media (max-width: 768px) {
+  .settings-panel {
+    padding: 1rem;
+  }
+  
+  .settings-section {
+    margin-bottom: 2rem;
+  }
+  
+  .settings-label {
+    font-size: 0.875rem;
+    margin-bottom: 0.5rem;
+  }
+}
+
+/* Mobile-Optimized Search */
+@media (max-width: 640px) {
+  .dashboard-search {
+    width: 100%;
+  }
+  
+  .dashboard-filters {
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+  
+  .dashboard-filters > * {
+    width: 100%;
+  }
+}
+
+/* Responsive Pagination */
+@media (max-width: 640px) {
+  .pagination {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.5rem;
+  }
+  
+  .pagination-button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  
+  .pagination-info {
+    width: 100%;
+    text-align: center;
+    order: -1;
+    margin-bottom: 0.5rem;
+  }
+}
+
+/* Dashboard Header Responsiveness */
+@media (max-width: 640px) {
+  .dashboard-page-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1rem;
+  }
+  
+  .dashboard-page-title {
+    font-size: 1.5rem;
+  }
+  
+  .dashboard-page-actions {
+    width: 100%;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+}
+
+/* Prevent Layout Shift */
+.dashboard-container {
+  min-height: calc(100vh - 10rem);
+}
+
+/* Loading States */
+.skeleton-loader {
+  background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%);
+  background-size: 200% 100%;
+  animation: loading 1.5s ease-in-out infinite;
+}
+
+@keyframes loading {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+

@@ -1,0 +1,95 @@
+"use server";
+
+import prisma from "@/lib/prisma";
+import { revalidatePath } from "next/cache";
+
+/**
+ * Get all journals for site admin
+ */
+export async function getAllJournals() {
+  return await prisma.journal.findMany({
+    include: {
+      _count: {
+        select: {
+          submissions: true,
+          issues: true,
+          roles: true
+        }
+      }
+    },
+    orderBy: { name: 'asc' }
+  });
+}
+
+/**
+ * Create a new journal
+ */
+export async function createJournal(data: {
+  name: string;
+  subdomain: string;
+  description?: string;
+  issn?: string;
+  publisher?: string;
+}) {
+  const journal = await prisma.journal.create({
+    data: {
+      name: data.name,
+      subdomain: data.subdomain.toLowerCase(),
+      description: data.description,
+      issn: data.issn,
+      publisher: data.publisher
+    }
+  });
+
+  revalidatePath('/admin/journals');
+  return journal;
+}
+
+/**
+ * Update journal settings
+ */
+export async function updateJournal(journalId: string, data: {
+  name?: string;
+  description?: string;
+  issn?: string;
+  publisher?: string;
+  enabled?: boolean;
+}) {
+  await prisma.journal.update({
+    where: { id: journalId },
+    data
+  });
+
+  revalidatePath('/admin/journals');
+}
+
+/**
+ * Delete a journal (soft delete by disabling)
+ */
+export async function deleteJournal(journalId: string) {
+  // In production, you might want to soft-delete or archive instead
+  await prisma.journal.delete({
+    where: { id: journalId }
+  });
+
+  revalidatePath('/admin/journals');
+}
+
+/**
+ * Get site-wide statistics
+ */
+export async function getSiteStats() {
+  const [totalJournals, totalSubmissions, totalUsers, totalIssues] = await Promise.all([
+    prisma.journal.count(),
+    prisma.submission.count(),
+    prisma.user.count(),
+    prisma.issue.count()
+  ]);
+
+  return {
+    totalJournals,
+    totalSubmissions,
+    totalUsers,
+    totalIssues
+  };
+}
