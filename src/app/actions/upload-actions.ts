@@ -8,6 +8,7 @@ import { FileStage, FileType } from "@prisma/client";
 import { getCurrentUser } from "@/lib/auth";
 import { unlink } from "fs/promises";
 import { revalidatePath } from "next/cache";
+import { put, del } from "@vercel/blob";
 
 export async function deleteSubmissionFile(fileId: string, submissionId: string) {
   const user = await getCurrentUser();
@@ -25,9 +26,16 @@ export async function deleteSubmissionFile(fileId: string, submissionId: string)
     where: { id: fileId }
   });
 
-  // 3. Delete from Disk (if path is local)
-  // path is stored as /uploads/submissions/...
-  if (fileRecord.path.startsWith("/uploads")) {
+  // 3. Delete from Storage
+  // Check if it's a Vercel Blob URL (starts with http/https) or local path
+  if (fileRecord.path.startsWith("http")) {
+      try {
+          await del(fileRecord.path);
+      } catch (e) {
+          console.error("Failed to delete file from Vercel Blob:", e);
+      }
+  } else if (fileRecord.path.startsWith("/uploads")) {
+     // Local deletion
      const absolutePath = path.join(process.cwd(), "public", fileRecord.path);
      try {
        if (existsSync(absolutePath)) {
@@ -35,7 +43,6 @@ export async function deleteSubmissionFile(fileId: string, submissionId: string)
        }
      } catch (e) {
        console.error("Failed to delete file from disk:", e);
-       // Continue even if disk deletion fails
      }
   }
 
@@ -111,25 +118,32 @@ export async function uploadIssueGalley(formData: FormData) {
     throw new Error("No file provided");
   }
 
-  const bytes = await file.arrayBuffer();
-  const buffer = Buffer.from(bytes);
-
-  // Create upload directory if it doesn't exist
-  const uploadDir = path.join(process.cwd(), "public", "uploads", "issues");
-  if (!existsSync(uploadDir)) {
-    await mkdir(uploadDir, { recursive: true });
-  }
-
-  // Generate unique filename
   const timestamp = Date.now();
   const filename = `${timestamp}-${file.name.replace(/\s/g, "-")}`;
-  const filepath = path.join(uploadDir, filename);
+  let publicUrl = "";
 
-  // Write file
-  await writeFile(filepath, buffer);
+  if (process.env.BLOB_READ_WRITE_TOKEN) {
+      // Use Vercel Blob
+      const blob = await put(`issues/${filename}`, file, { access: 'public' });
+      publicUrl = blob.url;
+  } else {
+      // Local Fallback
+      const bytes = await file.arrayBuffer();
+      const buffer = Buffer.from(bytes);
+
+      // Create upload directory if it doesn't exist
+      const uploadDir = path.join(process.cwd(), "public", "uploads", "issues");
+      if (!existsSync(uploadDir)) {
+        await mkdir(uploadDir, { recursive: true });
+      }
+      
+      const filepath = path.join(uploadDir, filename);
+      await writeFile(filepath, buffer);
+      publicUrl = `/uploads/issues/${filename}`;
+  }
 
   // Return the public URL
-  return `/uploads/issues/${filename}`;
+  return publicUrl;
 }
 
 export async function uploadSubmissionFile(formData: FormData) {
@@ -141,23 +155,33 @@ export async function uploadSubmissionFile(formData: FormData) {
       throw new Error("Missing file or submission ID");
     }
   
-    const bytes = await file.arrayBuffer();
-    const buffer = Buffer.from(bytes);
-  
-    // Create upload directory
-    const uploadDir = path.join(process.cwd(), "public", "uploads", "submissions", submissionId);
-    if (!existsSync(uploadDir)) {
-      await mkdir(uploadDir, { recursive: true });
-    }
-  
-    // Generate filename
     const timestamp = Date.now();
     const filename = `${submissionId}-${component}-${timestamp}-${file.name.replace(/\s/g, "-")}`;
-    const filepath = path.join(uploadDir, filename);
-    const publicUrl = `/uploads/submissions/${submissionId}/${filename}`;
-  
-    // Write file
-    await writeFile(filepath, buffer);
+    let publicUrl = "";
+
+    if (process.env.BLOB_READ_WRITE_TOKEN) {
+        // Use Vercel Blob
+        const blob = await put(`submissions/${submissionId}/${filename}`, file, {
+          access: 'public',
+        });
+        publicUrl = blob.url;
+    } else {
+        // Local fallback
+        const bytes = await file.arrayBuffer();
+        const buffer = Buffer.from(bytes);
+      
+        // Create upload directory
+        const uploadDir = path.join(process.cwd(), "public", "uploads", "submissions", submissionId);
+        if (!existsSync(uploadDir)) {
+          await mkdir(uploadDir, { recursive: true });
+        }
+      
+        const filepath = path.join(uploadDir, filename);
+        publicUrl = `/uploads/submissions/${submissionId}/${filename}`;
+      
+        // Write file
+        await writeFile(filepath, buffer);
+    }
   
     // Create DB Record
     // Map component to FileType
@@ -202,23 +226,29 @@ export async function uploadLibraryFile(formData: FormData) {
     throw new Error("Missing file or journal ID");
   }
 
-  const bytes = await file.arrayBuffer();
-  const buffer = Buffer.from(bytes);
-
-  // Create upload directory
-  const uploadDir = path.join(process.cwd(), "public", "uploads", "library", journalId);
-  if (!existsSync(uploadDir)) {
-    await mkdir(uploadDir, { recursive: true });
-  }
-
-  // Generate filename
   const timestamp = Date.now();
   const filename = `${timestamp}-${file.name.replace(/\s/g, "-")}`;
-  const filepath = path.join(uploadDir, filename);
-  const publicUrl = `/uploads/library/${journalId}/${filename}`;
+  let publicUrl = "";
 
-  // Write file
-  await writeFile(filepath, buffer);
+  if (process.env.BLOB_READ_WRITE_TOKEN) {
+     const blob = await put(`library/${journalId}/${filename}`, file, { access: 'public' });
+     publicUrl = blob.url;
+  } else {
+     const bytes = await file.arrayBuffer();
+     const buffer = Buffer.from(bytes);
+
+     // Create upload directory
+     const uploadDir = path.join(process.cwd(), "public", "uploads", "library", journalId);
+     if (!existsSync(uploadDir)) {
+       await mkdir(uploadDir, { recursive: true });
+     }
+     
+     const filepath = path.join(uploadDir, filename);
+     publicUrl = `/uploads/library/${journalId}/${filename}`;
+
+     // Write file
+     await writeFile(filepath, buffer);
+  }
 
   return { success: true, path: publicUrl };
 }
@@ -234,24 +264,30 @@ export async function uploadBrandingFile(formData: FormData) {
 
   const folderName = journalId || "site-global"; // Use "site-global" for root site
 
-  const bytes = await file.arrayBuffer();
-  const buffer = Buffer.from(bytes);
-
-  // Create upload directory
-  const uploadDir = path.join(process.cwd(), "public", "uploads", "branding", folderName);
-  if (!existsSync(uploadDir)) {
-    await mkdir(uploadDir, { recursive: true });
-  }
-
-  // Generate filename
   const timestamp = Date.now();
   const extension = file.name.split('.').pop();
   const filename = `${type}-${timestamp}.${extension}`;
-  const filepath = path.join(uploadDir, filename);
-  const publicUrl = `/uploads/branding/${folderName}/${filename}`;
+  let publicUrl = "";
 
-  // Write file
-  await writeFile(filepath, buffer);
+  if (process.env.BLOB_READ_WRITE_TOKEN) {
+      const blob = await put(`branding/${folderName}/${filename}`, file, { access: 'public' });
+      publicUrl = blob.url;
+  } else {
+      const bytes = await file.arrayBuffer();
+      const buffer = Buffer.from(bytes);
+
+      // Create upload directory
+      const uploadDir = path.join(process.cwd(), "public", "uploads", "branding", folderName);
+      if (!existsSync(uploadDir)) {
+        await mkdir(uploadDir, { recursive: true });
+      }
+      
+      const filepath = path.join(uploadDir, filename);
+      publicUrl = `/uploads/branding/${folderName}/${filename}`;
+
+      // Write file
+      await writeFile(filepath, buffer);
+  }
 
   return { success: true, path: publicUrl };
 }

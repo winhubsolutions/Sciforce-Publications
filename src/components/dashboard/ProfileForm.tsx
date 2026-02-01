@@ -57,13 +57,13 @@ export default function ProfileForm({ user }: ProfileFormProps) {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <div className="space-y-1.5">
             <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Full Name</label>
-            <div className="relative">
-              <User className="absolute left-3 top-2.5 w-3.5 h-3.5 text-slate-400" />
+            <div className="ojs-input-group">
+              <User className="ojs-icon" />
               <input 
                 type="text"
                 value={formData.fullName}
                 onChange={e => setFormData({...formData, fullName: e.target.value})}
-                className="ojs-input pl-10 font-bold"
+                className="ojs-input-minimal font-bold"
                 placeholder="Enter your full name"
                 required
               />
@@ -72,13 +72,13 @@ export default function ProfileForm({ user }: ProfileFormProps) {
 
           <div className="space-y-1.5">
             <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Email Address</label>
-            <div className="relative opacity-70">
-              <Mail className="absolute left-3 top-2.5 w-3.5 h-3.5 text-slate-400" />
+            <div className="ojs-input-group opacity-70">
+              <Mail className="ojs-icon" />
               <input 
                 type="email"
                 value={formData.email}
                 disabled
-                className="ojs-input pl-10 font-bold bg-slate-50 cursor-not-allowed"
+                className="ojs-input-minimal font-bold cursor-not-allowed"
               />
             </div>
             <p className="text-[9px] text-slate-400 italic">Email cannot be changed.</p>
@@ -86,13 +86,13 @@ export default function ProfileForm({ user }: ProfileFormProps) {
 
           <div className="space-y-1.5">
             <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Affiliation</label>
-            <div className="relative">
-              <Landmark className="absolute left-3 top-2.5 w-3.5 h-3.5 text-slate-400" />
+            <div className="ojs-input-group">
+              <Landmark className="ojs-icon" />
               <input 
                 type="text"
                 value={formData.affiliation}
                 onChange={e => setFormData({...formData, affiliation: e.target.value})}
-                className="ojs-input pl-10 font-bold"
+                className="ojs-input-minimal font-bold"
                 placeholder="University or Company"
               />
             </div>
@@ -100,13 +100,13 @@ export default function ProfileForm({ user }: ProfileFormProps) {
 
           <div className="space-y-1.5">
             <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Country</label>
-            <div className="relative">
-              <Globe className="absolute left-3 top-2.5 w-3.5 h-3.5 text-slate-400" />
+            <div className="ojs-input-group">
+              <Globe className="ojs-icon" />
               <input 
                 type="text"
                 value={formData.country}
                 onChange={e => setFormData({...formData, country: e.target.value})}
-                className="ojs-input pl-10 font-bold"
+                className="ojs-input-minimal font-bold"
                 placeholder="Choose country"
               />
             </div>

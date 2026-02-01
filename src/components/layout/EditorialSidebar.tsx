@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { useSession } from "next-auth/react";
+import { signOut, useSession } from "next-auth/react";
 import { 
   FileText, 
   Layers, 
@@ -17,12 +17,12 @@ import {
   Truck, 
   Users, 
   BarChart3, 
-  Activity, 
   Inbox,
   Menu,
   X,
   FilePlus,
-  User as UserIcon
+  User as UserIcon,
+  LogOut
 } from "lucide-react";
 
 export default function EditorialSidebar({ journalName, journalId }: { journalName: string; journalId: string }) {
@@ -56,6 +56,17 @@ export default function EditorialSidebar({ journalName, journalId }: { journalNa
       </div>
 
       <nav className="flex-1 overflow-y-auto pt-2">
+        <div className="space-y-0.5 mb-4">
+           <SidebarLink 
+             onClick={closeMobileMenu} 
+             active={false} 
+             href={`/`} 
+             label="View Site" 
+             icon={<Globe className="w-4 h-4" />} 
+             target="_blank"
+           />
+        </div>
+
         {isAuthorView ? (
           <div className="space-y-0.5">
             <SidebarLink onClick={closeMobileMenu} active={isActive(`/dashboard/author`)} href={`/dashboard/author`} label="My Submissions" icon={<Inbox className="w-4 h-4" />} />
@@ -109,20 +120,32 @@ export default function EditorialSidebar({ journalName, journalId }: { journalNa
       </nav>
 
       {session?.user && (
-         <div className="p-4 bg-black/20 border-t border-white/5">
-            <div className="flex items-center gap-2">
-               <div className="w-6 h-6 rounded-full bg-[#007ab2] flex items-center justify-center text-[10px] text-white font-bold">
-                  {session.user.name?.charAt(0)}
+         <div className="mt-auto border-t border-white/5">
+            <div className="p-4">
+               <div className="flex items-center gap-3">
+                  <div className="w-9 h-9 rounded-full bg-slate-700/50 flex items-center justify-center text-sm text-white font-bold shrink-0 border border-white/10">
+                     {session.user.name?.charAt(0)}
+                  </div>
+                  <div className="flex flex-col min-w-0">
+                     <span className="text-sm font-bold text-white truncate leading-tight">{session.user.name}</span>
+                     <span className="text-[10px] text-slate-500 truncate leading-tight">{session.user.email}</span>
+                  </div>
                </div>
-               <div className="flex flex-col min-w-0">
-                  <span className="text-[10px] font-bold text-white truncate">{session.user.name}</span>
-                  <span className="text-[8px] text-slate-500 uppercase tracking-widest truncate">{hasAdminAccess ? 'Administrator' : (isAuthorView ? 'Author' : 'Editor')}</span>
-               </div>
+            </div>
+
+            <div className="pb-4">
+               <button
+                  onClick={() => signOut({ callbackUrl: "/login" })}
+                  className="flex items-center gap-2.5 w-full px-4 py-2.5 text-xs font-bold text-slate-400 border-l-[3px] border-l-transparent hover:bg-white/5 hover:text-white transition-all group"
+               >
+                  <LogOut className="w-4 h-4 text-slate-500 group-hover:text-white transition-colors" />
+                  Sign Out
+               </button>
             </div>
          </div>
       )}
 
-      <div className="p-4 bg-[#101c2a]/50 text-[10px] text-slate-500 font-bold uppercase tracking-widest border-t border-white/5">
+      <div className="p-4 bg-black/20 text-[9px] text-slate-600 font-bold uppercase tracking-widest">
          SciForce OJS 3.4
       </div>
     </>
@@ -194,11 +217,12 @@ function NavHeader({ label }: { label: string }) {
   );
 }
 
-function SidebarLink({ href, label, icon, active, onClick }: { href: string; label: string; icon: React.ReactNode; active?: boolean; onClick?: () => void }) {
+function SidebarLink({ href, label, icon, active, onClick, target }: { href: string; label: string; icon: React.ReactNode; active?: boolean; onClick?: () => void; target?: string }) {
   return (
     <Link
       href={href}
       onClick={onClick}
+      target={target}
       className={`
         flex items-center gap-2.5 px-4 py-2.5 text-xs font-semibold border-l-[3px] transition-all touch-manipulation
         ${active 

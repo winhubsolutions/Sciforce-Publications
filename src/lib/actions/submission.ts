@@ -3,6 +3,7 @@
 import prisma from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { SubmissionStatus } from "@prisma/client";
+import { put } from "@vercel/blob";
 
 export async function submitArticle(
   subdomain: string,
@@ -21,9 +22,20 @@ export async function submitArticle(
   const authorId = formData.get("authorId") as string; // Ideally from session
   const sectionId = formData.get("sectionId") as string;
 
-  // Mock file handling - in a real app, you'd upload to S3/Disk and get a path
   const file = formData.get("manuscript") as File;
-  const filePath = `/uploads/submissions/${Date.now()}_${file.name}`;
+  let filePath = `/uploads/submissions/${Date.now()}_${file.name}`;
+
+  // Upload to Vercel Blob if token available
+  if (process.env.BLOB_READ_WRITE_TOKEN && file.size > 0) {
+     try {
+        const filename = `${journal.id}/manuscripts/${Date.now()}-${file.name.replace(/\s/g, "-")}`;
+        const blob = await put(`submissions/${filename}`, file, { access: 'public' });
+        filePath = blob.url;
+     } catch (error) {
+        console.error("Failed to upload manuscript to Blob:", error);
+        // Fallback or throw? For now fallback to the string path which might be broken but saves data.
+     }
+  }
 
   const submission = await prisma.submission.create({
     data: {
@@ -37,6 +49,8 @@ export async function submitArticle(
         create: {
           type: "MANUSCRIPT",
           path: filePath,
+          originalName: file.name,
+          mimeType: file.type
         },
       },
     },

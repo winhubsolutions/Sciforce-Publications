@@ -37,8 +37,8 @@ interface SiteSettings {
   instagramUrl: string;
 }
 
-export default function SiteSettingsManager() {
-  const [activeTab, setActiveTab] = useState<"setup" | "theme" | "navigation" | "pages">("setup");
+export default function SiteSettingsManager({ initialTab = "setup" }: { initialTab?: "setup" | "theme" | "navigation" | "pages" }) {
+  const [activeTab, setActiveTab] = useState<"setup" | "theme" | "navigation" | "pages">(initialTab);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [settings, setSettings] = useState<SiteSettings>({} as SiteSettings);

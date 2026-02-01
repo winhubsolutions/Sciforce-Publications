@@ -11,7 +11,7 @@ interface JournalCardProps {
 }
 
 export default function JournalCard({ journal, primaryColor = "#007ab2", rootDomain = "localhost:3000" }: JournalCardProps) {
-  const journalUrl = `http://${journal.subdomain}.${rootDomain}`;
+  const journalUrl = `//${journal.subdomain}.${rootDomain}`;
 
   return (
     <article className="bg-white border border-slate-200 rounded-sm p-6 hover:shadow-md transition-shadow group">

@@ -10,9 +10,8 @@ const nextConfig: NextConfig = {
       },
       {
         protocol: 'https',
-        hostname: '**.placeholder.com',
+        hostname: '**.public.blob.vercel-storage.com',
       },
-      // Add other common domains if needed, or use a broad pattern if user uploads to a specific CDN
     ],
   },
   async redirects() {

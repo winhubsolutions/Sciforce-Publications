@@ -108,3 +108,21 @@ export async function getSiteStats() {
     totalIssues
   };
 }
+
+/**
+ * Remove a user from the platform
+ */
+export async function removeUser(userId: string) {
+  try {
+    // You might want to check for dependencies (e.g. if the user is the only admin)
+    await prisma.user.delete({
+      where: { id: userId }
+    });
+    
+    revalidatePath('/site-admin/users');
+    return { success: true };
+  } catch (error) {
+    console.error("Failed to remove user:", error);
+    return { success: false, error: "Failed to remove user. They might have active submissions or roles that prevent deletion." };
+  }
+}

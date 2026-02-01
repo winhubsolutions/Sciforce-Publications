@@ -170,7 +170,7 @@ body {
   font-size: 13px;
   background-color: #ffffff;
   border: 1px solid #cbd5e1; /* slate-300 */
-  border-radius: 2px;
+  border-radius: 4px;
   box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
   transition: all 0.2s;
   outline: none;
@@ -182,34 +182,16 @@ body {
   box-shadow: 0 0 0 1px rgba(2, 132, 199, 0.2);
 }
 
-.ojs-input::placeholder {
-  color: #94a3b8; /* slate-400 */
+.ojs-input-group {
+  @apply flex items-center gap-2 border border-slate-300 bg-white px-3 py-2 rounded-md transition-all focus-within:border-[var(--ojs-primary)] focus-within:ring-2 focus-within:ring-[var(--ojs-primary)]/10;
 }
 
-.ojs-input:disabled {
-  background-color: #f8fafc;
-  color: #64748b;
-  cursor: not-allowed;
+.ojs-input-minimal {
+  @apply bg-transparent border-none outline-none w-full text-[13px] text-slate-700 placeholder:text-slate-400 p-0;
 }
 
-.ojs-input-wrapper {
-  position: relative;
-  width: 100%;
-  display: flex;
-  align-items: center;
-}
-
-.ojs-input-icon {
-  position: absolute;
-  left: 12px;
-  color: #94a3b8;
-  width: 14px;
-  height: 14px;
-  pointer-events: none;
-}
-
-.ojs-input-with-icon {
-  padding-left: 36px;
+.ojs-input-group .ojs-icon {
+  @apply w-4 h-4 text-slate-400 shrink-0;
 }
 
 /* Utils */
@@ -304,10 +286,6 @@ body {
 /* Inputs */
 .ojs-input-wrapper {
   @apply flex items-center gap-2 border border-slate-200 px-3 py-2 bg-white rounded-md focus-within:ring-2 focus-within:ring-[var(--ojs-primary)]/10 focus-within:border-[var(--ojs-primary)] transition-all;
-}
-
-.ojs-input {
-  @apply outline-none text-[13px] text-slate-700 placeholder:text-slate-400 bg-transparent w-full;
 }
 
 .ojs-input.full-width {
