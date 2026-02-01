@@ -13,6 +13,8 @@ import PublicFooter from "@/components/public-site/PublicFooter";
 import { getCurrentUser } from "@/lib/auth";
 import { Issue, Announcement, Submission, User, Volume } from "@prisma/client";
 import { getNavigationMenu } from "@/lib/navigation-utils";
+import GlobalSearch from "@/components/public-site/GlobalSearch";
+import { getPlatformStats } from "@/app/actions/stats-actions";
 
 export async function generateMetadata(): Promise<Metadata> {
   const journal = await getCurrentJournal();
@@ -284,11 +286,6 @@ async function JournalHomePage({ journal }: { journal: JournalWithMenus }) {
 // ============================================================================
 // SITE INDEX (Parent Domain UI)
 // ============================================================================
-
-// ... imports ...
-import GlobalSearch from "@/components/public-site/GlobalSearch";
-import { getPlatformStats } from "@/app/actions/stats-actions";
-// ...
 
 // ...
 
