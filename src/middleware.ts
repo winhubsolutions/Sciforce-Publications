@@ -37,26 +37,29 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(new URL('/login/2fa', request.url));
   }
 
-  const hostname = request.headers.get('host') || '';
+  const hostname = (request.headers.get('host') || '').toLowerCase().split(':')[0];
   
   // Extract subdomain from hostname
   let subdomain: string | null = null;
   
-  // Handle WWW redirect to root domain
-  if (hostname === 'www.nistpay.in') {
-    return NextResponse.redirect(new URL(request.nextUrl.pathname, 'https://nistpay.in'));
-  }
-
+  // 1. Localhost Subdomain Extraction
   if (hostname.includes('localhost')) {
     const parts = hostname.split('.');
     if (parts.length > 1 && parts[0] !== 'localhost') {
       subdomain = parts[0];
     }
-  } else if (hostname.includes('nistpay.in')) {
+  } 
+  // 2. Production Subdomain Extraction (nistpay.in)
+  else if (hostname.endsWith('nistpay.in')) {
     const parts = hostname.split('.');
-    // If we have jbme.nistpay.in, parts = ['jbme', 'nistpay', 'in']
-    if (parts.length >= 3 && parts[0] !== 'www') {
-      subdomain = parts[0];
+    // For nistpay.in: ['nistpay', 'in'] -> length 2
+    // For jbme.nistpay.in: ['jbme', 'nistpay', 'in'] -> length 3
+    // For www.nistpay.in: ['www', 'nistpay', 'in'] -> length 3 (skip www)
+    if (parts.length >= 3) {
+      const potentialSubdomain = parts[0];
+      if (potentialSubdomain !== 'www' && potentialSubdomain !== 'nistpay') {
+        subdomain = potentialSubdomain;
+      }
     }
   }
   
