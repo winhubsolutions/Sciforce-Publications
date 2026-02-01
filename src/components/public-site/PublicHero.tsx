@@ -32,14 +32,7 @@ export default function PublicHero({
                   priority
                />
             </div>
-            {/* Only show dark overlay for custom images (presumed dark) or if not the light default */}
-            {heroBackgroundUrl && (
-                <div className="absolute inset-0 bg-slate-900/60 backdrop-blur-[2px]"></div>
-            )}
-             {/* Subtle white overly for the light default to ensure text pop if needed, or nothing */}
-            {!heroBackgroundUrl && (
-                 <div className="absolute inset-0 bg-white/30 backdrop-blur-[1px]"></div>
-            )}
+            <div className="absolute inset-0 bg-slate-900/40 backdrop-blur-[1px]"></div>
           </>
         ) : (
           <>
@@ -52,14 +45,12 @@ export default function PublicHero({
         
         <div className="max-w-7xl mx-auto px-6 py-20 relative z-10 w-full">
            <div className="max-w-3xl">
-              <h1 className={`text-4xl md:text-5xl font-serif font-bold leading-tight mb-6 ${heroBackgroundUrl ? 'text-white' : 'text-slate-900'}`}>
+              <h1 className="text-4xl md:text-5xl font-serif font-bold leading-tight mb-6 text-white drop-shadow-sm">
                  {title}
               </h1>
-              <p className={`text-lg leading-relaxed mb-8 max-w-2xl ${heroBackgroundUrl ? 'text-slate-100' : 'text-slate-700'}`}>
+              <p className="text-lg leading-relaxed mb-8 max-w-2xl text-slate-100 drop-shadow-sm">
                  {description}
               </p>
-
-
            </div>
         </div>
     </header>

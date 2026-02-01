@@ -20,7 +20,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   // Add each journal homepage
   for (const journal of journals) {
-    const rootDomain = process.env.NEXT_PUBLIC_ROOT_DOMAIN || 'localhost:3000';
+    const rootDomain = process.env.NEXT_PUBLIC_ROOT_DOMAIN || process.env.NEXT_PUBLIC_MAIN_DOMAIN || 'localhost:3000';
     const journalUrl = baseUrl.includes('localhost') 
       ? `http://${journal.subdomain}.localhost:3000`
       : `${baseUrl.split('://')[0]}://${journal.subdomain}.${rootDomain}`;

@@ -36,7 +36,7 @@ export default async function ArticleSearchPage(props: {
         <DetailedSearch
           journals={journals}
           primaryColor={settings.primaryColor}
-          rootDomain={process.env.NEXT_PUBLIC_ROOT_DOMAIN || "localhost:3000"}
+          rootDomain={process.env.NEXT_PUBLIC_ROOT_DOMAIN || process.env.NEXT_PUBLIC_MAIN_DOMAIN || 'localhost:3000'}
           stats={stats}
           initialQuery={searchParams.q}
           initialType="articles"

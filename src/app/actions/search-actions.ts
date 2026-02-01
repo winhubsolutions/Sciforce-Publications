@@ -86,7 +86,7 @@ export async function globalSearch(query: string = ""): Promise<SearchResult[]> 
   });
 
   // Use base domain from env for proper URL construction
-  const baseDomain = process.env.NEXT_PUBLIC_ROOT_DOMAIN || 'localhost:3000';
+  const baseDomain = process.env.NEXT_PUBLIC_ROOT_DOMAIN || process.env.NEXT_PUBLIC_MAIN_DOMAIN || 'localhost:3000';
   const protocol = process.env.NODE_ENV === 'production' ? 'https' : 'http';
 
   const journalResults: SearchResult[] = journals.map(j => ({
