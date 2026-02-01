@@ -49,29 +49,33 @@ export default function LoginForm() {
   };
 
   return (
-    <div className="min-h-screen bg-[#f5f5f5] flex items-center justify-center">
-      <div className="w-full max-w-md">
-        <div className="bg-white border border-[#ddd] shadow-sm">
-          {/* Header */}
-          <div className="px-6 py-4 bg-[#eee] border-b border-[#ddd]">
-            <h1 className="text-xl font-bold text-[#333]">Sign In</h1>
-            <p className="text-sm text-[#666] mt-1">
-              Sign in to access the editorial system
+    <div className="min-h-screen bg-cover bg-center flex items-center justify-center relative overflow-hidden font-sans"
+       style={{ backgroundImage: "url('/hero-science.png')", backgroundSize: 'cover', backgroundPosition: 'center' }}
+    >
+      {/* Overlay */}
+      <div className="absolute inset-0 bg-slate-900/40 backdrop-blur-[2px]" />
+      
+      <div className="w-full max-w-md relative z-10 px-6">
+        <div className="text-center mb-10">
+            <h1 className="text-4xl font-black text-white uppercase tracking-tighter drop-shadow-lg mb-4">
+              Sign In
+            </h1>
+            <p className="text-blue-100 text-lg font-medium">
+              Access the editorial system
             </p>
-          </div>
+        </div>
 
-          {/* Error Message */}
-          {error && (
-            <div className="mx-6 mt-4 px-4 py-3 bg-red-50 border border-red-200 text-red-700 text-sm">
-              {error}
-            </div>
-          )}
+        <div className="bg-white p-8 shadow-2xl rounded-2xl border border-slate-200">
+          <form onSubmit={handleSubmit} className="space-y-6">
+             {error && (
+                <div className="px-4 py-3 bg-red-50/80 border border-red-200 text-red-700 text-sm rounded-lg backdrop-blur-sm">
+                  {error}
+                </div>
+              )}
 
-          {/* Form */}
-          <form onSubmit={handleSubmit} className="px-6 py-6 space-y-4">
-            <div>
-              <label htmlFor="email" className="block text-sm font-semibold text-[#333] mb-1">
-                Email
+            <div className="space-y-2">
+              <label htmlFor="email" className="text-[11px] font-bold text-slate-600 uppercase tracking-widest pl-1">
+                Email Address
               </label>
               <input
                 type="email"
@@ -79,23 +83,30 @@ export default function LoginForm() {
                 name="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full px-3 py-2 border border-[#ccc] text-sm focus:border-[#007ab2] focus:outline-none"
+                className="w-full px-4 py-3.5 bg-white/50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-[#007ab2]/20 focus:border-[#007ab2] transition-all outline-none text-slate-800 placeholder:text-slate-400 font-medium hover:bg-white"
+                placeholder="name@example.com"
                 required
                 disabled={loading}
               />
             </div>
 
-            <div>
-              <label htmlFor="password" className="block text-sm font-semibold text-[#333] mb-1">
-                Password
-              </label>
+            <div className="space-y-2">
+              <div className="flex justify-between items-center">
+                  <label htmlFor="password" className="text-[11px] font-bold text-slate-600 uppercase tracking-widest pl-1">
+                    Password
+                  </label>
+                  <Link href="/forgot-password" className="text-[11px] font-bold text-[#007ab2] hover:underline uppercase tracking-wide">
+                    Forgot Password?
+                  </Link>
+              </div>
               <input
                 type="password"
                 id="password"
                 name="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="w-full px-3 py-2 border border-[#ccc] text-sm focus:border-[#007ab2] focus:outline-none"
+                className="w-full px-4 py-3.5 bg-white/50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-[#007ab2]/20 focus:border-[#007ab2] transition-all outline-none text-slate-800 placeholder:text-slate-400 font-medium hover:bg-white"
+                placeholder="••••••••"
                 required
                 disabled={loading}
               />
@@ -105,9 +116,9 @@ export default function LoginForm() {
               <input
                 type="checkbox"
                 id="remember"
-                className="w-4 h-4 border-[#ccc]"
+                className="w-4 h-4 border-slate-300 rounded text-[#007ab2] focus:ring-[#007ab2]"
               />
-              <label htmlFor="remember" className="text-sm text-[#666]">
+              <label htmlFor="remember" className="text-sm font-medium text-slate-600">
                 Remember me
               </label>
             </div>
@@ -115,30 +126,26 @@ export default function LoginForm() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full px-4 py-2 bg-[#007ab2] text-white text-sm font-semibold hover:bg-[#005a8e] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              className="w-full px-4 py-3.5 bg-[#007ab2] text-white text-sm font-bold uppercase tracking-wider rounded-lg shadow-lg hover:bg-[#005a8e] hover:shadow-xl hover:-translate-y-0.5 transition-all disabled:opacity-70 disabled:cursor-not-allowed"
             >
               {loading ? "Signing in..." : "Sign In"}
             </button>
           </form>
 
-          {/* Footer Links */}
-          <div className="px-6 py-4 bg-[#f9f9f9] border-t border-[#ddd] text-sm">
-            <div className="space-y-2">
-              <Link href="/register" className="block text-[#007ab2] hover:underline">
-                Register for an account
-              </Link>
-              <Link href="/forgot-password" className="block text-[#007ab2] hover:underline">
-                Forgot your password?
-              </Link>
-            </div>
+          <div className="mt-8 pt-6 border-t border-slate-200/60 text-center">
+            <p className="text-sm text-slate-600 font-medium">
+                Don't have an account?{" "}
+                <Link href="/register" className="text-[#007ab2] font-bold hover:underline">
+                    Register Now
+                </Link>
+            </p>
           </div>
         </div>
-
-        {/* Back to Home */}
-        <div className="mt-4 text-center">
-          <Link href="/" className="text-sm text-[#007ab2] hover:underline">
-            ← Back to homepage
-          </Link>
+        
+        <div className="mt-8 text-center">
+            <Link href="/" className="text-white/80 hover:text-white text-sm font-bold flex items-center justify-center gap-2 transition-colors">
+                ← Back to Homepage
+            </Link>
         </div>
       </div>
     </div>

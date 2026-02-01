@@ -19,28 +19,40 @@ export default async function SearchPage({ params }: { params: Promise<{ subdoma
   const primaryColor = journal.primaryColor || "#007ab2";
 
   return (
-    <div className="min-h-screen bg-white font-sans text-[#333] flex flex-col">
-      <PublicNavbar 
-        title={journal.name}
-        logoUrl={journal.logoUrl}
-        primaryColor={primaryColor}
-        menuItems={menuItems}
-        user={user}
-        dashboardUrl="/dashboard"
-      />
+    <div 
+      className="min-h-screen bg-cover bg-center flex flex-col relative overflow-hidden font-sans text-[#333]"
+      style={{ backgroundImage: "url('/hero-science.png')" }}
+    >
+      {/* Overlay */}
+      <div className="absolute inset-0 bg-slate-900/40 backdrop-blur-[2px]" />
       
-      <main className="flex-1">
-        <SearchClient journalId={journal.id} subdomain={subdomain} />
-      </main>
+      {/* Decorative Background Elements */}
+      <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-purple-400/30 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2 pointer-events-none animate-blob" />
+      <div className="absolute bottom-0 left-0 w-[500px] h-[500px] bg-blue-400/30 rounded-full blur-3xl translate-y-1/2 -translate-x-1/2 pointer-events-none animate-blob animation-delay-2000" />
 
-      <PublicFooter 
-        siteTitle={journal.name}
-        content={journal.footerContent}
-        links={[
-            { label: "About", url: "/about" },
-            { label: "Contact", url: "/contact" }
-        ]} 
-      />
+      <div className="relative z-10 flex flex-col min-h-screen">
+        <PublicNavbar 
+          title={journal.name}
+          logoUrl={journal.logoUrl}
+          primaryColor={primaryColor}
+          menuItems={menuItems}
+          user={user}
+          dashboardUrl="/dashboard"
+        />
+        
+        <main className="flex-1">
+          <SearchClient journalId={journal.id} subdomain={subdomain} />
+        </main>
+
+        <PublicFooter 
+          siteTitle={journal.name}
+          content={journal.footerContent}
+          links={[
+              { label: "About", url: "/about" },
+              { label: "Contact", url: "/contact" }
+          ]} 
+        />
+      </div>
     </div>
   );
 }

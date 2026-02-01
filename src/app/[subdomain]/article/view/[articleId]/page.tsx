@@ -141,6 +141,14 @@ export default async function ArticleViewPage({ params }: { params: Promise<{ su
     }
   });
 
+  console.log(`[DEBUG] ArticleViewPage params: subdomain=${subdomain}, articleId=${articleId}`);
+
+  if (article) {
+     console.log(`[DEBUG] Found article: id=${article.id}, journalSubdomain=${article.journal.subdomain}`);
+  } else {
+     console.log(`[DEBUG] Article not found in DB`);
+  }
+
   if (!article || article.journal.subdomain !== subdomain) {
     notFound();
   }
