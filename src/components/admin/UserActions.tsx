@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
-import { MoreHorizontal, UserEdit, LogIn, Trash2, ShieldAlert, Loader2 } from "lucide-react";
+import { MoreHorizontal, LogIn, Trash2, ShieldAlert, Loader2 } from "lucide-react";
 import { removeUser } from "@/app/actions/site-admin-actions";
 
 interface UserActionsProps {
