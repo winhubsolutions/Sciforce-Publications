@@ -6,7 +6,7 @@ interface PublicFooterProps {
   links?: { label: string; url: string }[];
 }
 
-export default function PublicFooter({ siteTitle, content, links = [] }: PublicFooterProps) {
+export default function PublicFooter({ siteTitle, content }: PublicFooterProps) {
   return (
     <footer className="bg-[#1a2b3c] text-slate-400 mt-auto">
         <div className="max-w-7xl mx-auto px-6 py-12">
@@ -24,27 +24,26 @@ export default function PublicFooter({ siteTitle, content, links = [] }: PublicF
              
              {/* Dynamic Footer Links Placeholder - could range over categories */}
              <div>
-                <h4 className="text-white text-sm font-bold uppercase tracking-wider mb-4">Platform</h4>
-                <ul className="space-y-2 text-sm">
+                <h4 className="text-white text-xs font-bold uppercase tracking-widest mb-6">Platform</h4>
+                <ul className="space-y-3 text-sm">
                    <li><Link href="/" className="hover:text-white transition-colors">Home</Link></li>
                    <li><Link href="/about" className="hover:text-white transition-colors">About</Link></li>
                 </ul>
              </div>
              
              <div>
-                <h4 className="text-white text-sm font-bold uppercase tracking-wider mb-4">Support</h4>
-                <ul className="space-y-2 text-sm">
+                <h4 className="text-white text-xs font-bold uppercase tracking-widest mb-6">Support</h4>
+                <ul className="space-y-3 text-sm">
                    <li><Link href="/login" className="hover:text-white transition-colors">Login</Link></li>
                    <li><Link href="/register" className="hover:text-white transition-colors">Register</Link></li>
                 </ul>
              </div>
              
              <div>
-                <h4 className="text-white text-sm font-bold uppercase tracking-wider mb-4">Links</h4>
-                 <ul className="space-y-2 text-sm">
-                   {links.map((link, i) => (
-                       <li key={i}><Link href={link.url} className="hover:text-white transition-colors">{link.label}</Link></li>
-                   ))}
+                <h4 className="text-white text-xs font-bold uppercase tracking-widest mb-6">Links</h4>
+                 <ul className="space-y-3 text-sm">
+                   <li><Link href="/about" className="hover:text-white transition-colors">About</Link></li>
+                   <li><Link href="/contact" className="hover:text-white transition-colors">Contact</Link></li>
                    <li><Link href="/site-admin" className="hover:text-white transition-colors">Administration</Link></li>
                 </ul>
              </div>

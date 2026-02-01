@@ -98,8 +98,8 @@ export default async function PublicIssueView({
       />
 
       <PublicHero
-        title={issue.title || `Vol. ${issue.volume?.number || '—'} No. ${issue.number} (${issue.year})`}
-        description={issue.datePublished ? `Published: ${new Date(issue.datePublished).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}` : 'Issue Details'}
+        title={issue.title || `Vol. ${issue.volume?.number || '—'} No. ${issue.number}`}
+        description={issue.datePublished ? `Published: ${new Date(issue.datePublished).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}` : `Published: ${issue.year}`}
         show={true}
         primaryColor={primaryColor}
         heroBackgroundUrl={journal.heroBackgroundUrl}

@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { getJournalBySubdomain, JournalWithMenus } from "@/lib/journal";
 import prisma from "@/lib/prisma";
 import Link from "next/link";
+import { BookOpen, PenTool, Library, Globe, FileText, ChevronRight } from "lucide-react";
 import { Metadata } from "next";
 import { getJournalHomeSEO } from "@/lib/seo-utils";
 import PublicNavbar from "@/components/public-site/PublicNavbar";
@@ -232,9 +233,10 @@ export default async function JournalHomePage({ params }: { params: Promise<{ su
   // Prepare Navigation Items
   const menuItems = getNavigationMenu(journal.navigationMenus);
   const footerItems = getFooterMenu(journal.navigationMenus);
-
+const primaryColor = journal.primaryColor || "#007ab2";
   return (
-    <div className="min-h-screen bg-white font-sans text-[#333] flex flex-col">
+    <div className="min-h-screen bg-slate-50 flex flex-col font-sans text-slate-900">
+      <div className="flex flex-col min-h-screen">
       {/* Shared Navbar */}
       <PublicNavbar 
         title={journal.name}
@@ -255,8 +257,8 @@ export default async function JournalHomePage({ params }: { params: Promise<{ su
           title={journal.name}
           description={journal.description || `Welcome to ${journal.name}`}
           show={true}
-          primaryColor={journal.primaryColor || "#007ab2"}
-          heroBackgroundUrl={journal.heroBackgroundUrl}
+         primaryColor={primaryColor }
+          heroBackgroundUrl={journal.heroBackgroundUrl }
        />
 
       {/* Main Content */}
@@ -265,29 +267,42 @@ export default async function JournalHomePage({ params }: { params: Promise<{ su
           {/* Left Column - Main Content */}
           <main>
             {/* Current Issue */}
-            <section className="mb-10">
-              <h2 className="text-xl font-bold text-slate-800 mb-4 pb-2 border-b-2 border-slate-200" style={{ borderColor: journal.primaryColor || '#007ab2' }}>
-                Current Issue
-              </h2>
+            <section className="mb-12">
+              <div className="flex items-center gap-3 mb-6 pb-4 border-b border-slate-200">
+                  <div className="p-2 rounded-full bg-slate-50 text-[#007ab2]" style={{ color: journal.primaryColor || '#007ab2' }}>
+                      <BookOpen className="w-5 h-5" />
+                  </div>
+                  <h2 className="text-xl font-bold text-slate-800">
+                    Current Issue
+                  </h2>
+              </div>
               
               {!currentIssue ? (
-                <div className="p-8 bg-slate-50 border border-slate-200 text-center text-slate-500 text-sm rounded-sm">
-                  No current issue published yet.
+                <div className="p-12 text-center bg-slate-50 border border-slate-200 rounded-sm text-slate-500">
+                  <p className="font-medium">No current issue published yet.</p>
                 </div>
               ) : (
-                <div className="space-y-6">
+                <div className="space-y-10">
                   {/* Issue Info */}
-                  <div className="text-sm text-slate-600 bg-slate-50 p-4 rounded-sm border border-slate-100">
-                    <strong className="text-slate-900 block mb-1">Vol {currentIssue.volume?.number} No {currentIssue.number} ({currentIssue.year})</strong>
-                    {currentIssue.datePublished && (
-                      <span className="text-slate-500">
-                        Published: {new Date(currentIssue.datePublished).toLocaleDateString('en-US', { 
-                          year: 'numeric', 
-                          month: 'long', 
-                          day: 'numeric' 
-                        })}
-                      </span>
-                    )}
+                  <div className="bg-slate-50 p-6 rounded-sm border border-slate-100 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div>
+                        <strong className="text-xl text-slate-900 block mb-2 font-serif">
+                            Vol {currentIssue.volume?.number} No {currentIssue.number} ({currentIssue.year})
+                        </strong>
+                        {currentIssue.title && (
+                             <div className="text-slate-700 font-medium mb-1">{currentIssue.title}</div>
+                        )}
+                        {currentIssue.datePublished && (
+                        <span className="text-xs text-slate-500 font-bold uppercase tracking-widest">
+                            Published: {new Date(currentIssue.datePublished).toLocaleDateString('en-US', { 
+                            year: 'numeric', 
+                            month: 'long', 
+                            day: 'numeric' 
+                            })}
+                        </span>
+                        )}
+                    </div>
+                    {/* Optional: Add Cover Image here if available in future */}
                   </div>
 
                   {/* Table of Contents */}
@@ -295,34 +310,42 @@ export default async function JournalHomePage({ params }: { params: Promise<{ su
                      {currentIssue.articles.length === 0 ? (
                       <p className="text-sm text-slate-500 italic">No articles in this issue.</p>
                     ) : (
-                      <div className="space-y-0 divide-y divide-slate-100">
+                      <div className="space-y-0 divide-y divide-slate-100 border-t border-slate-100">
                         {currentIssue.articles.map(article => (
-                          <article key={article.id} className="py-6 first:pt-0">
-                            <h4 className="text-lg font-serif font-bold mb-2 leading-tight">
-                              <Link 
-                                href={`/article/view/${article.id}`}
-                                className="hover:underline"
-                                style={{ color: journal.primaryColor || '#007ab2' }}
-                              >
-                                {article.title}
-                              </Link>
-                            </h4>
-                            <div className="text-sm text-slate-600 mb-3">
-                              {article.author.fullName}
-                            </div>
-                            <div className="flex gap-3 text-xs font-bold tracking-wide">
-                              <Link 
-                                href={`/article/view/${article.id}`}
-                                className="px-3 py-1 bg-slate-100 text-slate-600 rounded-sm hover:bg-slate-200 transition-colors"
-                              >
-                                ABSTRACT
-                              </Link>
-                              <Link 
-                                href={`/article/view/${article.id}`}
-                                className="px-3 py-1 bg-slate-100 text-slate-600 rounded-sm hover:bg-slate-200 transition-colors"
-                              >
-                                PDF
-                              </Link>
+                          <article key={article.id} className="py-8 group transition-colors hover:bg-slate-50/50 -mx-4 px-4 rounded-sm">
+                            <div className="flex items-start gap-5">
+                                <div className="mt-1.5 hidden sm:flex justify-center items-center w-10 h-10 rounded-full bg-slate-50 text-slate-300 group-hover:text-[#007ab2] group-hover:bg-blue-50/50 transition-colors flex-shrink-0">
+                                    <FileText className="w-5 h-5" />
+                                </div>
+                                <div className="flex-1">
+                                    <h4 className="text-xl font-serif font-bold mb-3 leading-tight text-slate-800 group-hover:text-[#007ab2] transition-colors">
+                                    <Link 
+                                        href={`/article/view/${article.id}`}
+                                        className=""
+                                    >
+                                        {article.title}
+                                    </Link>
+                                    </h4>
+                                    <div className="text-sm text-slate-500 mb-5 font-medium flex items-center gap-2">
+                                        <span className="text-slate-400">By</span>
+                                        <span className="text-slate-700">{article.author.fullName}</span>
+                                    </div>
+                                    
+                                    <div className="flex items-center gap-3">
+                                        <Link 
+                                            href={`/article/view/${article.id}`}
+                                            className="px-5 py-2 rounded-full text-xs font-bold tracking-wide uppercase bg-slate-100 text-slate-600 hover:bg-slate-800 hover:text-white transition-colors flex items-center gap-2"
+                                        >
+                                            View Article <ChevronRight className="w-3 h-3" />
+                                        </Link>
+                                        <Link 
+                                            href={`/article/view/${article.id}`}
+                                            className="px-5 py-2 rounded-full text-xs font-bold tracking-wide uppercase border border-slate-200 text-slate-600 hover:border-[#007ab2] hover:text-[#007ab2] transition-colors"
+                                        >
+                                            PDF
+                                        </Link>
+                                    </div>
+                                </div>
                             </div>
                           </article>
                         ))}
@@ -377,36 +400,39 @@ export default async function JournalHomePage({ params }: { params: Promise<{ su
 
           {/* Right Sidebar */}
           <aside className="space-y-8">
-            {/* Information */}
+            {/* Information Card */}
             {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
             {((journal as any).readersInfo || (journal as any).authorsInfo || (journal as any).librariansInfo) && (
-              <div className="border border-slate-200 rounded-sm overflow-hidden">
-                <h3 className="text-sm font-bold text-slate-700 px-4 py-3 bg-slate-50 border-b border-slate-200 uppercase tracking-widest">
-                  Information
+              <div className="bg-white border border-slate-200 rounded-sm shadow-sm overflow-hidden">
+                <h3 className="text-xs font-bold text-slate-700 px-5 py-4 bg-slate-50 border-b border-slate-200 uppercase tracking-widest flex items-center gap-2">
+                   Information
                 </h3>
                 <nav className="p-0">
-                  <ul className="divide-y divide-slate-100">
+                  <ul className="divide-y divide-slate-50">
                     {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
                     {(journal as any).readersInfo && (
                       <li>
-                        <Link href="/information/readers" className="block px-4 py-3 text-sm text-slate-600 hover:text-blue-600 hover:bg-slate-50 transition-colors">
-                          For Readers
+                        <Link href="/information/readers" className="flex items-center gap-3 px-5 py-4 text-sm text-slate-600 hover:text-[#007ab2] hover:bg-slate-50 transition-colors group">
+                           <BookOpen className="w-4 h-4 text-slate-400 group-hover:text-[#007ab2] transition-colors" />
+                           For Readers
                         </Link>
                       </li>
                     )}
                     {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
                     {(journal as any).authorsInfo && (
                       <li>
-                        <Link href="/information/authors" className="block px-4 py-3 text-sm text-slate-600 hover:text-blue-600 hover:bg-slate-50 transition-colors">
-                          For Authors
+                        <Link href="/information/authors" className="flex items-center gap-3 px-5 py-4 text-sm text-slate-600 hover:text-[#007ab2] hover:bg-slate-50 transition-colors group">
+                           <PenTool className="w-4 h-4 text-slate-400 group-hover:text-[#007ab2] transition-colors" />
+                           For Authors
                         </Link>
                       </li>
                     )}
                     {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
                     {(journal as any).librariansInfo && (
                       <li>
-                        <Link href="/information/librarians" className="block px-4 py-3 text-sm text-slate-600 hover:text-blue-600 hover:bg-slate-50 transition-colors">
-                          For Librarians
+                        <Link href="/information/librarians" className="flex items-center gap-3 px-5 py-4 text-sm text-slate-600 hover:text-[#007ab2] hover:bg-slate-50 transition-colors group">
+                           <Library className="w-4 h-4 text-slate-400 group-hover:text-[#007ab2] transition-colors" />
+                           For Librarians
                         </Link>
                       </li>
                     )}
@@ -415,13 +441,14 @@ export default async function JournalHomePage({ params }: { params: Promise<{ su
               </div>
             )}
 
-            {/* Language */}
-            <div className="border border-slate-200 rounded-sm overflow-hidden">
-              <h3 className="text-sm font-bold text-slate-700 px-4 py-3 bg-slate-50 border-b border-slate-200 uppercase tracking-widest">
-                Language
+            {/* Language Card */}
+            <div className="bg-white border border-slate-200 rounded-sm shadow-sm overflow-hidden">
+              <h3 className="text-xs font-bold text-slate-700 px-5 py-4 bg-slate-50 border-b border-slate-200 uppercase tracking-widest flex items-center gap-2">
+                 <Globe className="w-3.5 h-3.5" />
+                 Language
               </h3>
-              <div className="p-4">
-                <select className="w-full px-3 py-2 text-sm border border-slate-300 rounded-sm focus:border-blue-500 focus:outline-none">
+              <div className="p-5">
+                <select className="w-full px-3 py-2 text-sm border border-slate-300 rounded-sm focus:border-[#007ab2] focus:ring-1 focus:ring-[#007ab2] focus:outline-none bg-slate-50 cursor-pointer hover:border-slate-400 transition-colors">
                   <option>English</option>
                   <option>Français</option>
                   <option>Español</option>
@@ -433,12 +460,12 @@ export default async function JournalHomePage({ params }: { params: Promise<{ su
         </div>
       </div>
 
-       {/* Shared Footer */}
        <PublicFooter 
           siteTitle={journal.name}
           content={journal.footerContent}
           links={footerItems}
        />
+      </div>
     </div>
   );
 }

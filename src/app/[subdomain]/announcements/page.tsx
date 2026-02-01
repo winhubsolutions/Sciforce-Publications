@@ -83,41 +83,50 @@ export default async function AnnouncementsPage({
         heroBackgroundUrl={journal.heroBackgroundUrl}
       />
 
-      <main className="max-w-[1000px] mx-auto px-4 py-8 flex-1 w-full">
+      <main className="max-w-7xl mx-auto px-6 py-16 flex-1 w-full bg-slate-50">
         
-        {/* Breadcrumb */}
-        <nav className="text-sm text-[#666] mb-8">
-            <Link href="/" className="hover:underline" style={{ color: primaryColor }}>Home</Link>
-            <span className="mx-2">/</span>
-            <span className="text-[#333] font-bold">Announcements</span>
-        </nav>
-
-        <h1 className="text-2xl font-serif font-bold text-[#333] mb-8 border-b-2 border-slate-200 pb-4">
-             All Announcements
-        </h1>
+        {/* Breadcrumb - Optional, can keep or remove for cleaner look. Let's remove for cleaner hero flow */}
+        
+        <div className="flex items-center gap-3 mb-10 border-b border-slate-200 pb-4">
+             <div className="p-2 rounded-full bg-white shadow-sm border border-slate-100" style={{ color: primaryColor }}>
+                <Calendar className="w-6 h-6" />
+             </div>
+             <h1 className="text-2xl font-bold text-slate-800">
+                Latest News
+             </h1>
+        </div>
 
          {announcements.length === 0 ? (
-            <div className="p-12 bg-slate-50 border border-slate-200 text-center text-slate-500 rounded-sm">
-               <p className="text-lg mb-2">No Announcements Yet</p>
-               <p className="text-sm">Check back later for updates and news.</p>
+            <div className="p-12 bg-white border border-slate-200 text-center text-slate-500 rounded-sm shadow-sm">
+               <p className="text-lg font-medium mb-2">No Announcements Yet</p>
+               <p className="text-sm">Check back later for updates from the editorial team.</p>
             </div>
          ) : (
-            <div className="space-y-10">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                 {announcements.map(ann => (
-                <article key={ann.id} id={ann.id} className="pb-8 border-b border-slate-200 last:border-0">
-                    <h2 className="text-xl font-serif font-bold text-[#333] mb-3 hover:underline">
-                        <Link href={`#${ann.id}`} style={{ color: primaryColor }}>
-                          {ann.title}
-                        </Link>
+                <article key={ann.id} id={ann.id} className="bg-white p-8 rounded-sm shadow-sm border border-slate-200 hover:shadow-md transition-all duration-300 flex flex-col h-full group">
+                    <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider mb-4" style={{ color: primaryColor }}>
+                        <span className="opacity-80">
+                           {new Date(ann.datePosted).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}
+                        </span>
+                    </div>
+
+                    <h2 className="text-xl font-serif font-bold text-slate-800 mb-4 group-hover:text-[#007ab2] transition-colors">
+                        {ann.title}
                     </h2>
                     
-                    <div className="flex items-center gap-2 text-xs font-bold text-slate-500 uppercase tracking-wide mb-4">
-                        <Calendar className="w-4 h-4" />
-                        {new Date(ann.datePosted).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}
-                    </div>
-                    
-                    <div className="prose prose-slate max-w-none text-slate-700 leading-relaxed whitespace-pre-wrap">
+                    <div className="prose prose-slate prose-sm max-w-none text-slate-600 leading-relaxed mb-6 flex-grow line-clamp-4">
                         {ann.content}
+                    </div>
+
+                    <div className="pt-4 border-t border-slate-100 mt-auto">
+                        <Link 
+                           href={`#${ann.id}`} // In a real app this might go to a dedicated page layout, but anchor is fine for now
+                           className="text-sm font-bold flex items-center gap-2 hover:underline"
+                           style={{ color: primaryColor }}
+                        >
+                           Read Update →
+                        </Link>
                     </div>
                 </article>
                 ))}

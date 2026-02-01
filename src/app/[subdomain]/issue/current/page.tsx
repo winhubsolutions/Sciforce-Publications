@@ -112,8 +112,8 @@ export default async function CurrentIssuePage({
       />
 
       <PublicHero
-        title="Current Issue"
-        description={`${issue.title || `Vol. ${issue.volume?.number || '—'} No. ${issue.number}`} (${issue.year})`}
+        title={issue.title || `Vol. ${issue.volume?.number || '—'} No. ${issue.number}`}
+        description={issue.datePublished ? `Published: ${new Date(issue.datePublished).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}` : `Published: ${issue.year}`}
         show={true}
         primaryColor={primaryColor}
         heroBackgroundUrl={journal.heroBackgroundUrl}

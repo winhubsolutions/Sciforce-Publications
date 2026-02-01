@@ -13,11 +13,12 @@ export interface NavItem {
 }
 
 export const SYSTEM_NAV_ITEMS: NavItem[] = [
-  { id: 'sys-current', label: 'Current', url: '/', order: -10, isSystem: true, type: 'PRIMARY' },
-  { id: 'sys-archives', label: 'Archives', url: '/issue/archive', order: -9, isSystem: true, type: 'PRIMARY' },
-  { id: 'sys-announcements', label: 'Announcements', url: '/announcements', order: -8, isSystem: true, type: 'PRIMARY' },
-  { id: 'sys-search', label: 'Search', url: '/search', order: -7, isSystem: true, type: 'PRIMARY' },
-  { id: 'sys-about', label: 'About', url: '/about', order: -6, isSystem: true, type: 'PRIMARY' },
+  { id: 'sys-home', label: 'Home', url: '/', order: -10, isSystem: true, type: 'PRIMARY' },
+  { id: 'sys-current', label: 'Current', url: '/issue/current', order: -9, isSystem: true, type: 'PRIMARY' },
+  { id: 'sys-archives', label: 'Archives', url: '/issue/archive', order: -8, isSystem: true, type: 'PRIMARY' },
+  { id: 'sys-announcements', label: 'Announcements', url: '/announcements', order: -7, isSystem: true, type: 'PRIMARY' },
+  { id: 'sys-search', label: 'Search', url: '/search', order: -6, isSystem: true, type: 'PRIMARY' },
+  // { id: 'sys-about', label: 'About', url: '/about', order: -5, isSystem: true, type: 'PRIMARY' },
 ];
 
 export type NavigationInput = {
