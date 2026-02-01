@@ -8,6 +8,7 @@ import Image from "next/image";
 
 import { MenuItem } from "@/lib/navigation-utils";
 import { User } from "@prisma/client";
+import UserMenu from "@/components/layout/UserMenu";
 
 interface PublicNavbarProps {
   title: string;
@@ -85,38 +86,10 @@ export default function PublicNavbar({
           ))}
           
           {user ? (
-             <div className="relative group/user">
-                <button className="flex items-center gap-1.5 text-sm font-medium text-slate-700 hover:text-slate-900 py-4">
-                   <span className="capitalize">{user.fullName?.split(' ')[0] || user.email?.split('@')[0] || 'User'}</span>
-                   <ChevronDown className="w-4 h-4 opacity-50" />
-                </button>
-
-                {/* Dropdown Menu */}
-                <div 
-                  className="absolute top-full right-0 w-48 shadow-xl rounded-sm py-0 opacity-0 invisible group-hover/user:opacity-100 group-hover/user:visible transition-all duration-200 transform translate-y-2 group-hover/user:translate-y-0 z-[100] overflow-hidden"
-                  style={{ backgroundColor: primaryColor }}
-                >
-                    <Link
-                      href={dashboardUrl}
-                      className="flex items-center justify-between px-4 py-3 text-sm text-white hover:bg-white/10 font-bold transition-colors border-b border-white/10"
-                    >
-                      <span>Dashboard</span>
-                      <span className="bg-white/30 text-white text-[10px] px-1.5 py-0.5 rounded-full font-black">1</span>
-                    </Link>
-                    <Link
-                      href="/dashboard/profile"
-                      className="block px-4 py-3 text-sm text-white hover:bg-white/10 font-medium transition-colors border-b border-white/10"
-                    >
-                      View Profile
-                    </Link>
-                    <button
-                      onClick={() => signOut({ callbackUrl: "/" })}
-                      className="w-full text-left px-4 py-3 text-sm text-white hover:bg-white/10 font-medium transition-colors"
-                    >
-                      Logout
-                    </button>
-                </div>
-             </div>
+              <UserMenu 
+                primaryColor={primaryColor} 
+                dashboardUrl={dashboardUrl} 
+              />
           ) : (
             <div className="flex items-center gap-3">
               <Link

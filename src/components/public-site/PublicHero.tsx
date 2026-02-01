@@ -20,7 +20,6 @@ export default function PublicHero({
   return (
     <header className="bg-slate-900 border-b border-slate-200 relative overflow-hidden text-white min-h-[400px] flex items-center">
         {/* Background Image with Overlay */}
-        {/* Background Image with Overlay */}
         {heroBackgroundUrl || "/hero-network-light.png" ? (
           <>
             <div className="absolute inset-0">
@@ -36,7 +35,7 @@ export default function PublicHero({
           </>
         ) : (
           <>
-             {/* Fallback gradients if image fails to load/exist - unreachable with default string but safe to keep structure */}
+             {/* Fallback gradients if image fails to load/exist */}
             <div className="absolute inset-0 bg-white"></div>
             <div className="absolute inset-0 bg-slate-50 opacity-50"></div>
             <div className="absolute top-0 right-0 w-1/3 h-full bg-gradient-to-l from-slate-100 to-transparent"></div>

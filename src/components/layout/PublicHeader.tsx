@@ -1,6 +1,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { getCurrentUser } from "@/lib/auth";
+import UserMenu from "./UserMenu";
 
 interface PublicHeaderProps {
   journal: {
@@ -35,21 +36,7 @@ export default async function PublicHeader({ journal }: PublicHeaderProps) {
           </div>
           <div className="flex items-center gap-3">
             {user ? (
-              <>
-                <Link 
-                  href="/dashboard"
-                  className="text-sm text-[#007ab2] hover:underline font-semibold"
-                >
-                  Dashboard
-                </Link>
-                <span className="text-[#ccc]">|</span>
-                <Link 
-                  href="/dashboard/profile"
-                  className="text-sm text-[#666] hover:text-[#333] font-semibold"
-                >
-                  {user.fullName.split(' ')[0]}
-                </Link>
-              </>
+              <UserMenu primaryColor={journal.primaryColor || "#007ab2"} />
             ) : (
               <>
                 <Link 
