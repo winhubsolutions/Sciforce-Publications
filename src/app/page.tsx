@@ -1,4 +1,5 @@
 import { getCurrentJournal, JournalWithMenus } from "@/lib/journal";
+import { getBaseUrl, getRootDomain } from "@/lib/domain-utils";
 import { getAllJournals } from "@/app/actions/site-admin-actions";
 import prisma from "@/lib/prisma";
 import Link from "next/link";
@@ -25,7 +26,7 @@ export async function generateMetadata(): Promise<Metadata> {
       description: journal.description || undefined,
       issn: journal.issn || undefined
     });
-    const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000';
+    const baseUrl = getBaseUrl();
 
     return {
       title: seo.title,
@@ -323,7 +324,7 @@ async function SiteIndexPage() {
         <GlobalSearch 
           journals={journals} 
           primaryColor={settings.primaryColor}
-          rootDomain={process.env.NEXT_PUBLIC_ROOT_DOMAIN || process.env.NEXT_PUBLIC_MAIN_DOMAIN || 'localhost:3000'}
+          rootDomain={getRootDomain()}
           stats={stats}
         />
       </main>

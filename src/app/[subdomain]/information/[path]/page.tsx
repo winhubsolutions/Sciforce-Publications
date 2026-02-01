@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { getBaseUrl } from "@/lib/domain-utils";
 import { getJournalBySubdomain } from "@/lib/journal";
 import Link from "next/link";
 import type { Metadata } from 'next';
@@ -51,7 +52,7 @@ export async function generateMetadata({
   const page = journal.staticPages.find(p => p.path === path);
   if (!page) return {};
 
-  const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000';
+  const baseUrl = getBaseUrl();
   const url = `${baseUrl.replace('://', `://${subdomain}.`)}/information/${path}`;
 
   return {

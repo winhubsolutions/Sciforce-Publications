@@ -1,4 +1,5 @@
 import { getAllJournals } from "@/app/actions/site-admin-actions";
+import { getRootDomain } from "@/lib/domain-utils";
 import { getSiteSettings } from "@/app/actions/site-settings-actions";
 import { getCurrentUser } from "@/lib/auth";
 import { getPlatformStats } from "@/app/actions/stats-actions";
@@ -36,7 +37,7 @@ export default async function ArticleSearchPage(props: {
         <DetailedSearch
           journals={journals}
           primaryColor={settings.primaryColor}
-          rootDomain={process.env.NEXT_PUBLIC_ROOT_DOMAIN || process.env.NEXT_PUBLIC_MAIN_DOMAIN || 'localhost:3000'}
+          rootDomain={getRootDomain()}
           stats={stats}
           initialQuery={searchParams.q}
           initialType="articles"

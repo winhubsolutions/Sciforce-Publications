@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { getBaseUrl } from "@/lib/domain-utils";
 import { getJournalBySubdomain, JournalWithMenus } from "@/lib/journal";
 import { StaticPage } from "@prisma/client";
 import { getCurrentUser } from "@/lib/auth";
@@ -23,7 +24,7 @@ export async function generateMetadata({
   const page = journal.staticPages.find((p: StaticPage) => p.path === slug);
   if (!page) return {};
 
-  const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000';
+  const baseUrl = getBaseUrl();
   const url = `${baseUrl.replace('://', `://${subdomain}.`)}/${slug}`;
 
   return {

@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { getBaseUrl } from "@/lib/domain-utils";
 import { getJournalBySubdomain, JournalWithMenus } from "@/lib/journal";
 import prisma from "@/lib/prisma";
 import Link from "next/link";
@@ -27,7 +28,7 @@ export async function generateMetadata({ params }: { params: Promise<{ subdomain
     
     if (page) {
        const settings = await getSiteSettings();
-       const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000';
+       const baseUrl = getBaseUrl();
        const url = `${baseUrl}/${subdomain}`;
     
        return {
@@ -61,7 +62,7 @@ export async function generateMetadata({ params }: { params: Promise<{ subdomain
     description: journal.description || undefined,
     issn: journal.issn || undefined
   });
-  const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000';
+  const baseUrl = getBaseUrl();
 
   return {
     title: seo.title,

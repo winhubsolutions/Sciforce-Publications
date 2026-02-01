@@ -1,4 +1,5 @@
 
+import { getRootDomain } from "@/lib/domain-utils";
 import { getCurrentUser } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { getAllJournals } from "@/app/actions/site-admin-actions";
@@ -47,7 +48,7 @@ export default async function MainDashboard() {
                <a 
                  key={journal.id}
                  href={process.env.NODE_ENV === 'production' 
-                   ? `https://${journal.subdomain}.${process.env.NEXT_PUBLIC_MAIN_DOMAIN || 'nistpay.in'}/dashboard`
+                   ? `https://${journal.subdomain}.${getRootDomain()}/dashboard`
                    : `http://${journal.subdomain}.localhost:3000/dashboard`
                  }
                  className="block p-4 border border-slate-100 rounded hover:border-[#007ab2] hover:bg-slate-50 transition-all group"

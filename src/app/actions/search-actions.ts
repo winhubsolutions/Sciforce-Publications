@@ -1,6 +1,7 @@
 'use server'
 
 import prisma from "@/lib/prisma";
+import { getRootDomain } from "@/lib/domain-utils";
 
 export type SearchResult = {
   type: 'journal' | 'article';
@@ -86,7 +87,7 @@ export async function globalSearch(query: string = ""): Promise<SearchResult[]> 
   });
 
   // Use base domain from env for proper URL construction
-  const baseDomain = process.env.NEXT_PUBLIC_ROOT_DOMAIN || process.env.NEXT_PUBLIC_MAIN_DOMAIN || 'localhost:3000';
+  const baseDomain = getRootDomain();
   const protocol = process.env.NODE_ENV === 'production' ? 'https' : 'http';
 
   const journalResults: SearchResult[] = journals.map(j => ({
@@ -149,14 +150,14 @@ export async function searchSubmissions(journalId: string, filters: { query: str
 
   if (filters.dateFrom) {
     whereClause.datePublished = {
-      ...(whereClause.datePublished as any),
+      ...(whereClause.datePublished as Record<string, unknown>),
       gte: new Date(filters.dateFrom)
     };
   }
 
   if (filters.dateTo) {
     whereClause.datePublished = {
-      ...(whereClause.datePublished as any),
+      ...(whereClause.datePublished as Record<string, unknown>),
       lte: new Date(filters.dateTo)
     };
   }
