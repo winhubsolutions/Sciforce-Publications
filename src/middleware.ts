@@ -51,7 +51,9 @@ export async function middleware(request: NextRequest) {
     // Production domain (e.g., jbme.platform.com)
     const parts = hostname.split('.');
     if (parts.length > 2) {
-      subdomain = parts[0];
+      if (parts[0] !== 'www') {
+        subdomain = parts[0];
+      }
     }
   }
   
