@@ -42,18 +42,21 @@ export async function middleware(request: NextRequest) {
   // Extract subdomain from hostname
   let subdomain: string | null = null;
   
+  // Handle WWW redirect to root domain
+  if (hostname === 'www.nistpay.in') {
+    return NextResponse.redirect(new URL(request.nextUrl.pathname, 'https://nistpay.in'));
+  }
+
   if (hostname.includes('localhost')) {
     const parts = hostname.split('.');
     if (parts.length > 1 && parts[0] !== 'localhost') {
       subdomain = parts[0];
     }
-  } else {
-    // Production domain (e.g., jbme.platform.com)
+  } else if (hostname.includes('nistpay.in')) {
     const parts = hostname.split('.');
-    if (parts.length > 2) {
-      if (parts[0] !== 'www') {
-        subdomain = parts[0];
-      }
+    // If we have jbme.nistpay.in, parts = ['jbme', 'nistpay', 'in']
+    if (parts.length >= 3 && parts[0] !== 'www') {
+      subdomain = parts[0];
     }
   }
   

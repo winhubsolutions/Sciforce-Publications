@@ -61,9 +61,10 @@ export async function GET(req: NextRequest) {
     });
 
     // 4. Set the cookie
-    const protocol = isProduction ? "https" : "http";
-    const host = req.headers.get("host"); // e.g. jbme.localhost:3000
-    // Fallback to req.url based construction if host header missing (unlikely)
+    const host = req.headers.get("host") || "";
+    // If we're on a Vercel/Production domain, use https. Otherwise http.
+    const protocol = (host.includes("vercel.app") || host.includes("nistpay.in") || isProduction) ? "https" : "http";
+    
     const redirectUrl = host ? `${protocol}://${host}/dashboard` : new URL("/dashboard", req.url);
     
     const response = NextResponse.redirect(redirectUrl);
