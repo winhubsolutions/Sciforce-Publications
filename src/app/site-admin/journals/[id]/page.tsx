@@ -1,4 +1,5 @@
 import prisma from "@/lib/prisma";
+import { getRootDomain } from "@/lib/domain-utils";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Save, Trash, ExternalLink } from "lucide-react";
@@ -9,6 +10,9 @@ export default async function EditJournalPage({ params }: { params: Promise<{ id
 
   if (!journal) notFound();
 
+  const rootDomain = getRootDomain();
+  const protocol = process.env.NODE_ENV === "production" ? "https" : "http";
+
   return (
     <div className="p-8 max-w-4xl mx-auto">
        <div className="mb-6 flex items-center justify-between">
@@ -18,7 +22,7 @@ export default async function EditJournalPage({ params }: { params: Promise<{ id
             </Link>
             <h2 className="text-2xl font-bold text-slate-800">Edit Journal: {journal.name}</h2>
           </div>
-          <Link href={`http://${journal.subdomain}.localhost:3000`} target="_blank" className="text-[#007ab2] flex items-center gap-2 text-sm font-bold hover:underline">
+           <Link href={`${protocol}://${journal.subdomain}.${rootDomain}`} target="_blank" className="text-[#007ab2] flex items-center gap-2 text-sm font-bold hover:underline">
              View Public Site <ExternalLink className="w-4 h-4" />
           </Link>
        </div>
@@ -36,7 +40,7 @@ export default async function EditJournalPage({ params }: { params: Promise<{ id
                         <span className="text-sm font-bold text-slate-700 block mb-1">Subdomain</span>
                         <div className="flex items-center">
                             <input name="subdomain" defaultValue={journal.subdomain} required type="text" className="flex-1 border border-slate-300 px-3 py-2 text-sm rounded-l-sm focus:border-blue-500 outline-none" />
-                            <span className="bg-slate-100 border border-l-0 border-slate-300 text-slate-500 text-sm px-3 py-2 rounded-r-sm">.yourdomain.com</span>
+                             <span className="bg-slate-100 border border-l-0 border-slate-300 text-slate-500 text-sm px-3 py-2 rounded-r-sm">.{rootDomain}</span>
                         </div>
                     </label>
 

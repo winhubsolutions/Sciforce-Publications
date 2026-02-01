@@ -1,4 +1,5 @@
 import prisma from "@/lib/prisma";
+import { getRootDomain } from "@/lib/domain-utils";
 import Link from "next/link";
 import { Plus, ExternalLink, Edit, Shield } from "lucide-react";
 import { getCurrentUser } from "@/lib/auth";
@@ -33,8 +34,7 @@ export default async function HostedJournalsPage() {
 
   const ssoToken = await generateSSOToken(user.id);
 
-  const rootDomain = process.env.NEXT_PUBLIC_MAIN_DOMAIN || 
-                     (process.env.NODE_ENV === "production" ? "nistpay.in" : "localhost:3000");
+  const rootDomain = getRootDomain();
   const protocol = process.env.NODE_ENV === "production" ? "https" : "http";
 
   return (

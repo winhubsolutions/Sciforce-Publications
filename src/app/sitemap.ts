@@ -1,5 +1,5 @@
 import { getAllJournals } from "@/app/actions/site-admin-actions";
-import { getBaseUrl, getRootDomain } from "@/lib/domain-utils";
+import { getBaseUrl, getJournalUrl } from "@/lib/domain-utils";
 import prisma from "@/lib/prisma";
 import { MetadataRoute } from 'next';
 
@@ -21,10 +21,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   // Add each journal homepage
   for (const journal of journals) {
-    const rootDomain = getRootDomain();
-    const journalUrl = baseUrl.includes('localhost') 
-      ? `http://${journal.subdomain}.localhost:3000`
-      : `${baseUrl.split('://')[0]}://${journal.subdomain}.${rootDomain}`;
+    const journalUrl = getJournalUrl(journal.subdomain);
     
     sitemapEntries.push({
       url: journalUrl,
