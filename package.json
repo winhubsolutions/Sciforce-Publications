@@ -10,9 +10,7 @@
     "postinstall": "prisma generate"
   },
   "dependencies": {
-    "@prisma/adapter-pg": "^7.3.0",
     "@prisma/client": "^5.22.0",
-    "@prisma/engines": "^7.3.0",
     "@types/qrcode": "^1.5.6",
     "bcryptjs": "^3.0.3",
     "clsx": "^2.1.1",
