@@ -326,7 +326,7 @@ model ReviewAssignment {
   commentsForEditor String?
   dateResponse      DateTime?
   reviewMethod      String       @default("DOUBLE_BLIND")
-  recommendation    String?
+  recommendation    Recommendation?
   dueAt             DateTime?
   responseDueAt     DateTime?
   reviewRoundId     String?
