@@ -1,40 +1,39 @@
 "use client";
 
-import { useState } from "react";
-import { Save, Loader2, Image as ImageIcon, Layout, Type, Palette, Twitter, Facebook, Linkedin, Instagram, PenTool, Globe } from "lucide-react";
+import { useState, useRef } from "react";
+import { Save, Loader2, Layout, Palette, Menu, FileText, Twitter, Facebook, Linkedin, Instagram, Globe } from "lucide-react";
 import { updateWebsiteSettings } from "@/app/actions/website-actions";
+import { uploadBrandingFile } from "@/app/actions/upload-actions";
 import StaticPagesManager from "./StaticPagesManager";
 import NavigationMenuManager from "./NavigationMenuManager";
 import RichTextEditor from "@/components/ui/RichTextEditor";
+import { JournalWithMenus } from "@/lib/journal";
+import Image from "next/image";
 
-interface Journal {
-  id: string;
-  logoUrl?: string | null;
-  faviconUrl?: string | null;
-  footerContent?: string | null;
-  primaryColor?: string | null;
-  accentColor?: string | null;
-  headingFont?: string | null;
-  bodyFont?: string | null;
-  twitterUrl?: string | null;
-  facebookUrl?: string | null;
-  linkedinUrl?: string | null;
-  instagramUrl?: string | null;
-  themeSettings?: Record<string, unknown> | null;
-}
-
-export default function WebsiteSettingsManager({ journal }: { journal: Journal }) {
-  const [activeTab, setActiveTab] = useState("appearance");
+export default function WebsiteSettingsManager({ journal }: { journal: JournalWithMenus }) {
+  const [activeTab, setActiveTab] = useState<"setup" | "theme" | "navigation" | "pages">("setup");
   const [saving, setSaving] = useState(false);
   
   // Branding & Style state
   const [logoUrl, setLogoUrl] = useState(journal.logoUrl || "");
   const [faviconUrl, setFaviconUrl] = useState(journal.faviconUrl || "");
+  const [thumbnailUrl, setThumbnailUrl] = useState(journal.thumbnailUrl || "");
+  const [heroBackgroundUrl, setHeroBackgroundUrl] = useState(journal.heroBackgroundUrl || "");
   const [footerContent, setFooterContent] = useState(journal.footerContent || "");
+  
+  // Theme state
   const [primaryColor, setPrimaryColor] = useState(journal.primaryColor || "#007ab2");
   const [accentColor, setAccentColor] = useState(journal.accentColor || "#005a8e");
   const [headingFont, setHeadingFont] = useState(journal.headingFont || "Inter");
   const [bodyFont, setBodyFont] = useState(journal.bodyFont || "Inter");
+  
+  // Information blurbs state
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const [readersInfo, setReadersInfo] = useState((journal as any).readersInfo || "");
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const [authorsInfo, setAuthorsInfo] = useState((journal as any).authorsInfo || "");
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const [librariansInfo, setLibrariansInfo] = useState((journal as any).librariansInfo || "");
 
   // Social state
   const [twitterUrl, setTwitterUrl] = useState(journal.twitterUrl || "");
@@ -42,12 +41,20 @@ export default function WebsiteSettingsManager({ journal }: { journal: Journal }
   const [linkedinUrl, setLinkedinUrl] = useState(journal.linkedinUrl || "");
   const [instagramUrl, setInstagramUrl] = useState(journal.instagramUrl || "");
 
-  const handleSaveAppearance = async () => {
+  // File Upload State
+  const [uploading, setUploading] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [activeUploadType, setActiveUploadType] = useState<string | null>(null);
+
+  const handleSaveAppearance = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
     setSaving(true);
     try {
       await updateWebsiteSettings(journal.id, {
         logoUrl,
         faviconUrl,
+        thumbnailUrl,
+        heroBackgroundUrl,
         footerContent,
         primaryColor,
         accentColor,
@@ -57,6 +64,9 @@ export default function WebsiteSettingsManager({ journal }: { journal: Journal }
         facebookUrl,
         linkedinUrl,
         instagramUrl,
+        readersInfo,
+        authorsInfo,
+        librariansInfo,
       });
       alert("Settings saved successfully.");
     } catch (error) {
@@ -67,230 +77,321 @@ export default function WebsiteSettingsManager({ journal }: { journal: Journal }
     }
   };
 
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !activeUploadType) return;
+
+    setUploading(activeUploadType);
+    const formData = new FormData();
+    formData.append("file", file);
+    formData.append("journalId", journal.id);
+    formData.append("type", activeUploadType);
+
+    try {
+      const res = await uploadBrandingFile(formData);
+      if (res.success) {
+        if (activeUploadType === "logo") setLogoUrl(res.path);
+        else if (activeUploadType === "favicon") setFaviconUrl(res.path);
+        else if (activeUploadType === "thumbnail") setThumbnailUrl(res.path);
+        else if (activeUploadType === "hero") setHeroBackgroundUrl(res.path);
+      }
+    } catch (error) {
+      console.error(error);
+      alert("Upload failed.");
+    } finally {
+      setUploading(null);
+      setActiveUploadType(null);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  };
+
+  const triggerUpload = (type: string) => {
+    setActiveUploadType(type);
+    fileInputRef.current?.click();
+  };
+
   return (
-    <div className="ojs-box bg-white overflow-hidden shadow-sm">
-      <div className="ojs-box-header flex gap-8 px-8 bg-slate-50 border-b border-slate-200">
-         <button 
-           onClick={() => setActiveTab("appearance")}
-           className={`py-3.5 text-[10px] font-black uppercase tracking-[0.2em] border-b-2 transition-all flex items-center gap-2 ${activeTab === 'appearance' ? 'border-[#007ab2] text-[#007ab2]' : 'border-transparent text-slate-400 hover:text-slate-600'}`}
-         >
-            <Layout className="w-3.5 h-3.5" /> Appearance
-         </button>
-         <button 
-           onClick={() => setActiveTab("menus")}
-           className={`py-3.5 text-[10px] font-black uppercase tracking-[0.2em] border-b-2 transition-all flex items-center gap-2 ${activeTab === 'menus' ? 'border-[#007ab2] text-[#007ab2]' : 'border-transparent text-slate-400 hover:text-slate-600'}`}
-         >
-            <Type className="w-3.5 h-3.5" /> Navigation
-         </button>
-         <button 
-           onClick={() => setActiveTab("style")}
-           className={`py-3.5 text-[10px] font-black uppercase tracking-[0.2em] border-b-2 transition-all flex items-center gap-2 ${activeTab === 'style' ? 'border-[#007ab2] text-[#007ab2]' : 'border-transparent text-slate-400 hover:text-slate-600'}`}
-         >
-            <Palette className="w-3.5 h-3.5" /> Style & Social
-         </button>
-         <button 
-           onClick={() => setActiveTab("pages")}
-           className={`py-3.5 text-[10px] font-black uppercase tracking-[0.2em] border-b-2 transition-all flex items-center gap-2 ${activeTab === 'pages' ? 'border-[#007ab2] text-[#007ab2]' : 'border-transparent text-slate-400 hover:text-slate-600'}`}
-         >
-            <ImageIcon className="w-3.5 h-3.5" /> Custom Pages
-         </button>
-      </div>
+    <div className="flex flex-col md:flex-row gap-6 items-start">
+         {/* Hidden File Input */}
+         <input 
+            type="file" 
+            ref={fileInputRef} 
+            className="hidden" 
+            accept="image/*" 
+            onChange={handleFileUpload} 
+        />
 
-      <div className="p-8">
-         {activeTab === "appearance" && (
-           <div className="space-y-10 max-w-4xl">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-10">
-                 <div className="space-y-3">
-                    <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest block">Journal Logo URL</label>
-                    <input 
-                      type="text" 
-                      value={logoUrl}
-                      onChange={e => setLogoUrl(e.target.value)}
-                      placeholder="https://.../logo.png"
-                      className="ojs-input font-bold"
-                    />
-                    <p className="text-[9px] text-slate-400 font-bold uppercase">The main logo displayed in the journal header.</p>
-                 </div>
-                 <div className="space-y-3">
-                    <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest block">Favicon URL</label>
-                    <input 
-                      type="text" 
-                      value={faviconUrl}
-                      onChange={e => setFaviconUrl(e.target.value)}
-                      placeholder="https://.../favicon.ico"
-                      className="ojs-input font-bold"
-                    />
-                    <p className="text-[9px] text-slate-400 font-bold uppercase">The small icon shown in the browser tab.</p>
-                 </div>
-              </div>
-
-              <div className="space-y-4 pt-6 border-t border-slate-100">
-                 <div className="flex items-center justify-between">
-                    <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest block">Page Footer Content</label>
-                    <span className="text-[9px] font-bold text-[#007ab2] flex items-center gap-1 uppercase tracking-tighter"><PenTool className="w-2.5 h-2.5" /> Rich Text Enabled</span>
-                 </div>
-                 <RichTextEditor 
-                    value={footerContent}
-                    onChange={setFooterContent}
-                    placeholder="Enter HTML or plain text for the journal's footer section..."
-                 />
-                 <p className="text-[9px] text-slate-400 font-bold uppercase italic mt-2">Commonly used for copyright info, ISSN details, and social links.</p>
-              </div>
-
-              <div className="pt-4 flex justify-end">
-                <button 
-                  onClick={handleSaveAppearance}
-                  disabled={saving}
-                  className="ojs-btn ojs-btn-primary px-8 flex items-center gap-2"
-                >
-                  {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-                  Save Branding Settings
-                </button>
-              </div>
-           </div>
-         )}
-
-         {activeTab === "menus" && (
-            <NavigationMenuManager journalId={journal.id} />
-         )}
-
-         {activeTab === "style" && (
-            <div className="space-y-12 max-w-4xl">
-               {/* Color Palette section */}
-               <section className="space-y-6">
-                  <div className="flex items-center gap-2 border-b border-slate-100 pb-2">
-                     <Palette className="w-4 h-4 text-[#007ab2]" />
-                     <h4 className="text-[11px] font-black text-slate-800 uppercase tracking-[0.2em]">Color Palette</h4>
-                  </div>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                     <div className="space-y-3">
-                        <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest block">Primary Color</label>
-                        <div className="flex gap-3">
-                           <input 
-                              type="color" 
-                              value={primaryColor}
-                              onChange={e => setPrimaryColor(e.target.value)}
-                              className="w-12 h-10 rounded-sm cursor-pointer border border-slate-200 p-1"
-                           />
-                           <input 
-                              type="text" 
-                              value={primaryColor}
-                              onChange={e => setPrimaryColor(e.target.value)}
-                              className="ojs-input font-mono flex-1 uppercase"
-                           />
-                        </div>
-                        <p className="text-[9px] text-slate-400 font-bold uppercase tracking-tight">Main brand color for buttons, headings, and accents.</p>
-                     </div>
-                     <div className="space-y-3">
-                        <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest block">Accent Color</label>
-                        <div className="flex gap-3">
-                           <input 
-                              type="color" 
-                              value={accentColor}
-                              onChange={e => setAccentColor(e.target.value)}
-                              className="w-12 h-10 rounded-sm cursor-pointer border border-slate-200 p-1"
-                           />
-                           <input 
-                              type="text" 
-                              value={accentColor}
-                              onChange={e => setAccentColor(e.target.value)}
-                              className="ojs-input font-mono flex-1 uppercase"
-                           />
-                        </div>
-                        <p className="text-[9px] text-slate-400 font-bold uppercase tracking-tight">Used for hover states and secondary highlights.</p>
-                     </div>
-                  </div>
-               </section>
-
-               {/* Typography section */}
-               <section className="space-y-6">
-                  <div className="flex items-center gap-2 border-b border-slate-100 pb-2">
-                     <Type className="w-4 h-4 text-[#007ab2]" />
-                     <h4 className="text-[11px] font-black text-slate-800 uppercase tracking-[0.2em]">Typography</h4>
-                  </div>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                     <div className="space-y-3">
-                        <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest block">Heading Font</label>
-                        <select 
-                           value={headingFont}
-                           onChange={e => setHeadingFont(e.target.value)}
-                           className="ojs-input font-bold"
-                        >
-                           <option value="Inter">Inter (Sans-serif)</option>
-                           <option value="'Playfair Display', serif">Playfair Display (Serif)</option>
-                           <option value="'Roboto', sans-serif">Roboto (Modern)</option>
-                           <option value="'Merriweather', serif">Merriweather (Classic)</option>
-                        </select>
-                        <p className="text-[9px] text-slate-400 font-bold uppercase tracking-tight">Used for article titles and section headers.</p>
-                     </div>
-                     <div className="space-y-3">
-                        <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest block">Body Font</label>
-                        <select 
-                           value={bodyFont}
-                           onChange={e => setBodyFont(e.target.value)}
-                           className="ojs-input font-bold"
-                        >
-                           <option value="Inter">Inter (Sans-serif)</option>
-                           <option value="'Georgia', serif">Georgia (Reader Friendly)</option>
-                           <option value="'Open Sans', sans-serif">Open Sans (Clean)</option>
-                           <option value="'Crimson Text', serif">Crimson Text (Academic)</option>
-                        </select>
-                        <p className="text-[9px] text-slate-400 font-bold uppercase tracking-tight">Used for article abstracts and full text.</p>
-                     </div>
-                  </div>
-               </section>
-
-               {/* Social Media section */}
-               <section className="space-y-6">
-                  <div className="flex items-center gap-2 border-b border-slate-100 pb-2">
-                     <Globe className="w-4 h-4 text-[#007ab2]" />
-                     <h4 className="text-[11px] font-black text-slate-800 uppercase tracking-[0.2em]">Social Connections</h4>
-                  </div>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                     <div className="space-y-2">
-                        <div className="flex items-center gap-2 text-[10px] font-black text-slate-500 uppercase tracking-widest mb-1">
-                           <Twitter className="w-3 h-3" /> Twitter / X URL
-                        </div>
-                        <input type="text" value={twitterUrl} onChange={e => setTwitterUrl(e.target.value)} placeholder="https://x.com/journal" className="ojs-input" />
-                     </div>
-                     <div className="space-y-2">
-                        <div className="flex items-center gap-2 text-[10px] font-black text-slate-500 uppercase tracking-widest mb-1">
-                           <Facebook className="w-3 h-3" /> Facebook Page
-                        </div>
-                        <input type="text" value={facebookUrl} onChange={e => setFacebookUrl(e.target.value)} placeholder="https://facebook.com/journal" className="ojs-input" />
-                     </div>
-                     <div className="space-y-2">
-                        <div className="flex items-center gap-2 text-[10px] font-black text-slate-500 uppercase tracking-widest mb-1">
-                           <Linkedin className="w-3 h-3" /> LinkedIn Profile
-                        </div>
-                        <input type="text" value={linkedinUrl} onChange={e => setLinkedinUrl(e.target.value)} placeholder="https://linkedin.com/company/journal" className="ojs-input" />
-                     </div>
-                     <div className="space-y-2">
-                        <div className="flex items-center gap-2 text-[10px] font-black text-slate-500 uppercase tracking-widest mb-1">
-                           <Instagram className="w-3 h-3" /> Instagram URL
-                        </div>
-                        <input type="text" value={instagramUrl} onChange={e => setInstagramUrl(e.target.value)} placeholder="https://instagram.com/journal" className="ojs-input" />
-                     </div>
-                  </div>
-               </section>
-
-               <div className="pt-8 flex justify-end border-t border-slate-100">
-                  <button 
-                    onClick={handleSaveAppearance}
-                    disabled={saving}
-                    className="ojs-btn ojs-btn-primary px-10 py-3 flex items-center gap-2 shadow-lg shadow-sky-100"
-                  >
-                    {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-                    Update Style & Social Settings
-                  </button>
-               </div>
+        {/* Sidebar Navigation */}
+        <div className="w-full md:w-64 bg-white border border-slate-200 shadow-sm rounded-sm shrink-0">
+            <div className="p-4 border-b border-slate-100 bg-slate-50">
+               <h3 className="text-xs font-black text-slate-500 uppercase tracking-widest">Settings Menu</h3>
             </div>
-         )}
+            <div className="p-2 space-y-1">
+                <button 
+                  onClick={() => setActiveTab("setup")}
+                  className={`w-full flex items-center gap-3 px-3 py-2 text-xs font-bold rounded-sm transition-colors text-left ${activeTab === 'setup' ? 'bg-[#007ab2] text-white' : 'text-slate-600 hover:bg-slate-50'}`}
+                >
+                    <Layout className="w-4 h-4" /> Global Identity
+                </button>
+                <button 
+                  onClick={() => setActiveTab("theme")}
+                  className={`w-full flex items-center gap-3 px-3 py-2 text-xs font-bold rounded-sm transition-colors text-left ${activeTab === 'theme' ? 'bg-[#007ab2] text-white' : 'text-slate-600 hover:bg-slate-50'}`}
+                >
+                    <Palette className="w-4 h-4" /> Theme & Colors
+                </button>
+                <button 
+                  onClick={() => setActiveTab("navigation")}
+                  className={`w-full flex items-center gap-3 px-3 py-2 text-xs font-bold rounded-sm transition-colors text-left ${activeTab === 'navigation' ? 'bg-[#007ab2] text-white' : 'text-slate-600 hover:bg-slate-50'}`}
+                >
+                    <Menu className="w-4 h-4" /> Navigation Menus
+                </button>
+                <button 
+                  onClick={() => setActiveTab("pages")}
+                  className={`w-full flex items-center gap-3 px-3 py-2 text-xs font-bold rounded-sm transition-colors text-left ${activeTab === 'pages' ? 'bg-[#007ab2] text-white' : 'text-slate-600 hover:bg-slate-50'}`}
+                >
+                    <FileText className="w-4 h-4" /> Custom Pages
+                </button>
+            </div>
+        </div>
 
-         {activeTab === "pages" && (
-            <StaticPagesManager journalId={journal.id} />
-         )}
-      </div>
+        {/* Content Area */}
+        <div className="flex-1 w-full space-y-6">
+            
+            {activeTab === "setup" && (
+                <div className="bg-white border border-slate-200 shadow-sm rounded-sm p-6 animate-in fade-in zoom-in-95 duration-200">
+                    <div className="mb-6 border-b border-slate-100 pb-4">
+                        <h2 className="text-xl font-bold text-slate-800 tracking-tight">Global Identity</h2>
+                        <p className="text-xs text-slate-500 mt-1">Manage core website details, branding, and contact information.</p>
+                    </div>
+                    
+                    <form onSubmit={handleSaveAppearance} className="space-y-6">
+                        <div className="space-y-2">
+                            <span className="text-xs font-black text-slate-500 uppercase tracking-widest block mb-1.5">Journal Name</span>
+                            <input type="text" value={journal.name} disabled className="ojs-input bg-slate-50 text-slate-500 cursor-not-allowed" />
+                            <p className="text-[10px] text-slate-400">To change the journal name, please visit Journal Settings.</p>
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4 border-t border-slate-100">
+                             <div className="space-y-2">
+                                <span className="text-xs font-black text-slate-500 uppercase tracking-widest block">Logo & Favicon</span>
+                                <div className="space-y-4">
+                                   
+                                   <div className="space-y-1">
+                                      <label className="text-[10px] font-bold text-slate-400 uppercase">Logo URL</label>
+                                      <div className="flex gap-2">
+                                          <input 
+                                            type="text" 
+                                            placeholder="https://..." 
+                                            value={logoUrl} 
+                                            onChange={e => setLogoUrl(e.target.value)}
+                                            className="ojs-input font-mono text-xs flex-1" 
+                                          />
+                                          <button 
+                                            type="button" 
+                                            onClick={() => triggerUpload("logo")}
+                                            disabled={!!uploading}
+                                            className="px-3 py-2 bg-slate-100 border border-slate-200 text-slate-600 text-xs font-bold hover:bg-slate-200 rounded-sm"
+                                          >
+                                            {uploading === "logo" ? <Loader2 className="w-4 h-4 animate-spin" /> : "Upload"}
+                                          </button>
+                                      </div>
+                                      {logoUrl && <div className="mt-2 relative w-full h-12 bg-slate-50 border border-slate-100 rounded-sm"><Image src={logoUrl} alt="Logo" fill className="object-contain p-2" /></div>}
+                                   </div>
+
+                                   <div className="space-y-1">
+                                      <label className="text-[10px] font-bold text-slate-400 uppercase">Favicon URL</label>
+                                      <div className="flex gap-2">
+                                          <input 
+                                            type="text" 
+                                            placeholder="https://..." 
+                                            value={faviconUrl} 
+                                            onChange={e => setFaviconUrl(e.target.value)} 
+                                            className="ojs-input font-mono text-xs flex-1" 
+                                          />
+                                          <button 
+                                            type="button" 
+                                            onClick={() => triggerUpload("favicon")}
+                                            disabled={!!uploading}
+                                            className="px-3 py-2 bg-slate-100 border border-slate-200 text-slate-600 text-xs font-bold hover:bg-slate-200 rounded-sm"
+                                          >
+                                            {uploading === "favicon" ? <Loader2 className="w-4 h-4 animate-spin" /> : "Upload"}
+                                          </button>
+                                      </div>
+                                      {faviconUrl && <div className="mt-2 relative w-8 h-8 bg-slate-50 border border-slate-100 rounded-sm"><Image src={faviconUrl} alt="Favicon" fill className="object-contain p-1" /></div>}
+                                   </div>
+
+                                </div>
+                             </div>
+                             <div className="space-y-2">
+                                <span className="text-xs font-black text-slate-500 uppercase tracking-widest block">Images & Footer</span>
+                                <div className="space-y-4">
+                                   <div className="space-y-1">
+                                      <label className="text-[10px] font-bold text-slate-400 uppercase">Homepage Hero Image</label>
+                                      <div className="flex gap-2">
+                                          <input 
+                                            type="text" 
+                                            value={heroBackgroundUrl} 
+                                            onChange={e => setHeroBackgroundUrl(e.target.value)} 
+                                            className="ojs-input font-mono text-xs flex-1" 
+                                          />
+                                          <button type="button" onClick={() => triggerUpload("hero")} disabled={!!uploading} className="px-3 py-2 bg-slate-100 border border-slate-200 text-slate-600 text-xs font-bold hover:bg-slate-200 rounded-sm">
+                                            {uploading === "hero" ? <Loader2 className="w-4 h-4 animate-spin" /> : "Upload"}
+                                          </button>
+                                      </div>
+                                   </div>
+                                    <div className="space-y-1">
+                                      <label className="text-[10px] font-bold text-slate-400 uppercase">Journal Thumbnail</label>
+                                      <div className="flex gap-2">
+                                          <input 
+                                            type="text" 
+                                            value={thumbnailUrl} 
+                                            onChange={e => setThumbnailUrl(e.target.value)} 
+                                            className="ojs-input font-mono text-xs flex-1" 
+                                          />
+                                          <button type="button" onClick={() => triggerUpload("thumbnail")} disabled={!!uploading} className="px-3 py-2 bg-slate-100 border border-slate-200 text-slate-600 text-xs font-bold hover:bg-slate-200 rounded-sm">
+                                            {uploading === "thumbnail" ? <Loader2 className="w-4 h-4 animate-spin" /> : "Upload"}
+                                          </button>
+                                      </div>
+                                   </div>
+                                   <div className="space-y-1">
+                                       <label className="text-[10px] font-bold text-slate-400 uppercase">Page Footer</label>
+                                       <textarea rows={2} placeholder="Footer blurb..." value={footerContent} onChange={e => setFooterContent(e.target.value)} className="ojs-input" />
+                                   </div>
+                                </div>
+                             </div>
+                        </div>
+
+                        <div className="pt-4 border-t border-slate-100 space-y-6">
+                            <h4 className="text-sm font-bold text-slate-700 flex items-center gap-2"><Globe className="w-4 h-4 text-[#007ab2]" /> Information Blocks</h4>
+                            
+                            <div className="space-y-4">
+                                <div className="space-y-1">
+                                    <label className="text-[10px] font-bold text-slate-400 uppercase">For Readers</label>
+                                    <RichTextEditor value={readersInfo} onChange={setReadersInfo} placeholder="Information for readers..." />
+                                </div>
+                                <div className="space-y-1">
+                                    <label className="text-[10px] font-bold text-slate-400 uppercase">For Authors</label>
+                                    <RichTextEditor value={authorsInfo} onChange={setAuthorsInfo} placeholder="Information for authors..." />
+                                </div>
+                                <div className="space-y-1">
+                                    <label className="text-[10px] font-bold text-slate-400 uppercase">For Librarians</label>
+                                    <RichTextEditor value={librariansInfo} onChange={setLibrariansInfo} placeholder="Information for librarians..." />
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="flex justify-end pt-4">
+                            <button type="submit" disabled={saving} className="ojs-btn ojs-btn-primary px-6 py-2 flex items-center gap-2">
+                                {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+                                Save Changes
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            )}
+
+            {activeTab === "theme" && (
+                <div className="bg-white border border-slate-200 shadow-sm rounded-sm p-6 animate-in fade-in zoom-in-95 duration-200">
+                    <div className="mb-6 border-b border-slate-100 pb-4">
+                        <h2 className="text-xl font-bold text-slate-800 tracking-tight">Theme & Appearance</h2>
+                        <p className="text-xs text-slate-500 mt-1">Customize global colors, fonts, and social connections.</p>
+                    </div>
+
+                    <form onSubmit={handleSaveAppearance} className="space-y-8">
+                        {/* Colors */}
+                        <div className="space-y-4">
+                           <h4 className="text-xs font-black text-slate-500 uppercase tracking-widest border-b border-slate-100 pb-2">Brand Colors</h4>
+                           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                               <label className="block group">
+                                  <span className="text-xs font-bold text-slate-600 block mb-1 group-hover:text-[#007ab2]">Primary Color</span>
+                                  <div className="flex items-center gap-3">
+                                     <input type="color" value={primaryColor} onChange={e => setPrimaryColor(e.target.value)} className="w-10 h-10 p-0 border-0 rounded cursor-pointer" />
+                                     <input type="text" value={primaryColor} onChange={e => setPrimaryColor(e.target.value)} className="ojs-input font-mono w-28 uppercase" />
+                                  </div>
+                               </label>
+                               <label className="block group">
+                                  <span className="text-xs font-bold text-slate-600 block mb-1 group-hover:text-[#007ab2]">Secondary Color</span>
+                                  <div className="flex items-center gap-3">
+                                     <input type="color" value={accentColor} onChange={e => setAccentColor(e.target.value)} className="w-10 h-10 p-0 border-0 rounded cursor-pointer" />
+                                     <input type="text" value={accentColor} onChange={e => setAccentColor(e.target.value)} className="ojs-input font-mono w-28 uppercase" />
+                                  </div>
+                               </label>
+                           </div>
+                        </div>
+
+                        {/* Fonts */}
+                        <div className="space-y-4">
+                           <h4 className="text-xs font-black text-slate-500 uppercase tracking-widest border-b border-slate-100 pb-2">Typography</h4>
+                           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                               <label className="block">
+                                  <span className="text-xs font-bold text-slate-600 block mb-1">Heading Font</span>
+                                  <select value={headingFont} onChange={e => setHeadingFont(e.target.value)} className="ojs-input font-sans">
+                                      <option value="Inter">Inter (Clean)</option>
+                                      <option value="Roboto">Roboto (Standard)</option>
+                                      <option value="Merriweather">Merriweather (Classic)</option>
+                                      <option value="Montserrat">Montserrat (Modern)</option>
+                                      <option value="Playfair Display">Playfair Display (Elegant)</option>
+                                  </select>
+                               </label>
+                               <label className="block">
+                                  <span className="text-xs font-bold text-slate-600 block mb-1">Body Font</span>
+                                  <select value={bodyFont} onChange={e => setBodyFont(e.target.value)} className="ojs-input font-sans">
+                                      <option value="Inter">Inter</option>
+                                      <option value="Roboto">Roboto</option>
+                                      <option value="Open Sans">Open Sans</option>
+                                      <option value="Lato">Lato</option>
+                                      <option value="Lora">Lora (Serif)</option>
+                                  </select>
+                               </label>
+                           </div>
+                        </div>
+
+                        {/* Social Links */}
+                         <div className="space-y-4">
+                           <h4 className="text-xs font-black text-slate-500 uppercase tracking-widest border-b border-slate-100 pb-2">Social Connections</h4>
+                           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                               <div className="relative">
+                                  <Twitter className="w-4 h-4 text-sky-500 absolute left-3 top-2.5" />
+                                  <input type="text" value={twitterUrl} onChange={e => setTwitterUrl(e.target.value)} placeholder="Twitter Profile URL" className="ojs-input pl-9" />
+                               </div>
+                               <div className="relative">
+                                  <Facebook className="w-4 h-4 text-blue-600 absolute left-3 top-2.5" />
+                                  <input type="text" value={facebookUrl} onChange={e => setFacebookUrl(e.target.value)} placeholder="Facebook Page URL" className="ojs-input pl-9" />
+                               </div>
+                               <div className="relative">
+                                  <Linkedin className="w-4 h-4 text-blue-700 absolute left-3 top-2.5" />
+                                  <input type="text" value={linkedinUrl} onChange={e => setLinkedinUrl(e.target.value)} placeholder="LinkedIn Company URL" className="ojs-input pl-9" />
+                               </div>
+                               <div className="relative">
+                                  <Instagram className="w-4 h-4 text-pink-600 absolute left-3 top-2.5" />
+                                  <input type="text" value={instagramUrl} onChange={e => setInstagramUrl(e.target.value)} placeholder="Instagram Profile URL" className="ojs-input pl-9" />
+                               </div>
+                           </div>
+                        </div>
+
+                         <div className="flex justify-end pt-4 border-t border-slate-100">
+                            <button type="submit" disabled={saving} className="ojs-btn ojs-btn-primary px-6 py-2 flex items-center gap-2">
+                                {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+                                Save Theme Settings
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            )}
+
+            {activeTab === "navigation" && (
+                 <div className="bg-white border border-slate-200 shadow-sm rounded-sm p-6 animate-in fade-in zoom-in-95 duration-200">
+                     <NavigationMenuManager journalId={journal.id} staticPages={journal.staticPages} />
+                 </div>
+            )}
+
+            {activeTab === "pages" && (
+                 <div className="bg-white border border-slate-200 shadow-sm rounded-sm p-6 animate-in fade-in zoom-in-95 duration-200">
+                     <StaticPagesManager journalId={journal.id} />
+                 </div>
+            )}
+
+        </div>
     </div>
   );
 }

@@ -18,7 +18,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   // Add each journal homepage
   for (const journal of journals) {
-    const journalUrl = `${baseUrl.replace('localhost', `${journal.subdomain}.localhost`)}`;
+    const rootDomain = process.env.NEXT_PUBLIC_ROOT_DOMAIN || 'localhost:3000';
+    const journalUrl = baseUrl.includes('localhost') 
+      ? `http://${journal.subdomain}.localhost:3000`
+      : `${baseUrl.split('://')[0]}://${journal.subdomain}.${rootDomain}`;
     
     sitemapEntries.push({
       url: journalUrl,
@@ -38,7 +41,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
     for (const issue of issues) {
       sitemapEntries.push({
-        url: `${journalUrl}/issue/${issue.id}`,
+        url: `${journalUrl}/issue/view/${issue.id}`,
         lastModified: issue.datePublished || new Date(),
         changeFrequency: 'monthly',
         priority: 0.7
@@ -56,7 +59,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
     for (const article of articles) {
       sitemapEntries.push({
-        url: `${journalUrl}/article/${article.id}`,
+        url: `${journalUrl}/article/view/${article.id}`,
         lastModified: article.datePublished || new Date(),
         changeFrequency: 'yearly',
         priority: 0.8
@@ -65,18 +68,17 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
     // Add custom static pages for this journal
     const staticPages = await prisma.staticPage.findMany({
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      where: ({
+      where: {
         journalId: journal.id,
         showInSitemap: true
-      } as any),
+      },
       orderBy: { updatedAt: 'desc' }
     });
 
     for (const page of staticPages) {
       sitemapEntries.push({
-        url: `${journalUrl}/information/${page.path}`,
-        lastModified: page.updatedAt,
+        url: `${journalUrl}/${page.path}`,
+        lastModified: page.updatedAt || new Date(),
         changeFrequency: 'monthly',
         priority: 0.6
       });

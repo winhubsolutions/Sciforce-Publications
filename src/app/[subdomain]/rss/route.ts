@@ -1,6 +1,5 @@
 import { NextRequest } from "next/server";
 import prisma from "@/lib/prisma";
-import { getJournalBySubdomain } from "@/lib/journal";
 
 export async function GET(
   request: NextRequest,
@@ -31,7 +30,9 @@ export async function GET(
     return new Response('Journal not found', { status: 404 });
   }
 
-  const baseUrl = `https://${subdomain}.example.com`;
+  const host = request.headers.get('host') || '';
+  const protocol = host.includes('localhost') ? 'http' : 'https';
+  const baseUrl = `${protocol}://${host}`;
   const buildDate = new Date().toUTCString();
 
   const items = journal.submissions.map(article => {
@@ -41,11 +42,11 @@ export async function GET(
     return `
     <item>
       <title>${escapeXml(article.title)}</title>
-      <link>${baseUrl}/article/${article.id}</link>
+      <link>${baseUrl}/article/view/${article.id}</link>
       <description>${escapeXml(description)}</description>
       <author>${escapeXml(article.author.email)} (${escapeXml(article.author.fullName)})</author>
       <pubDate>${pubDate}</pubDate>
-      <guid isPermaLink="true">${baseUrl}/article/${article.id}</guid>
+      <guid isPermaLink="true">${baseUrl}/article/view/${article.id}</guid>
       ${article.doi ? `<dc:identifier>doi:${article.doi}</dc:identifier>` : ''}
     </item>`;
   }).join('\n');

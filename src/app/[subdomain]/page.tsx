@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { getJournalBySubdomain } from "@/lib/journal";
+import { getJournalBySubdomain, JournalWithMenus } from "@/lib/journal";
 import prisma from "@/lib/prisma";
 import Link from "next/link";
 import { Metadata } from "next";
@@ -8,13 +8,51 @@ import PublicNavbar from "@/components/public-site/PublicNavbar";
 import PublicHero from "@/components/public-site/PublicHero";
 import PublicFooter from "@/components/public-site/PublicFooter";
 import { getCurrentUser } from "@/lib/auth";
+import { getNavigationMenu, getFooterMenu } from "@/lib/navigation-utils";
+import StatTracker from "@/components/stats/StatTracker";
+import { getStaticPages } from "@/app/actions/static-page-actions";
+import { getSiteSettings } from "@/app/actions/site-settings-actions";
+import { StaticPage } from "@prisma/client";
 
 export async function generateMetadata({ params }: { params: Promise<{ subdomain: string }> }): Promise<Metadata> {
   const { subdomain } = await params;
-  const journal = await getJournalBySubdomain(subdomain);
+  const journal = await getJournalBySubdomain(subdomain) as JournalWithMenus;
 
   if (!journal) {
-    return { title: 'Journal Not Found' };
+    // Try to find a static page with this slug (subdomain param acts as slug)
+    const sitePages = await getStaticPages();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const page = sitePages?.find((p: any) => p.path === subdomain) as StaticPage | undefined;
+    
+    if (page) {
+       const settings = await getSiteSettings();
+       const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000';
+       const url = `${baseUrl}/${subdomain}`;
+    
+       return {
+        title: `${page.title} | ${settings.siteTitle}`,
+        description: page.metaDescription || `Read about ${page.title} on ${settings.siteTitle}.`,
+        keywords: page.keywords || undefined,
+        robots: page.isNoIndex ? 'noindex, nofollow' : 'index, follow',
+        alternates: {
+          canonical: url,
+        },
+        openGraph: {
+          title: page.title,
+          description: page.metaDescription || settings.siteDescription || '',
+          url: url,
+          siteName: settings.siteTitle,
+          type: 'website',
+        },
+        twitter: {
+          card: 'summary',
+          title: page.title,
+          description: page.metaDescription || settings.siteDescription || '',
+        },
+      };
+    }
+
+    return { title: 'Not Found' };
   }
 
   const seo = getJournalHomeSEO({
@@ -46,11 +84,126 @@ export async function generateMetadata({ params }: { params: Promise<{ subdomain
 
 export default async function JournalHomePage({ params }: { params: Promise<{ subdomain: string }> }) {
   const { subdomain } = await params;
-  const journal = await getJournalBySubdomain(subdomain);
+  const journal = await getJournalBySubdomain(subdomain) as JournalWithMenus;
   const user = await getCurrentUser();
 
   if (!journal) {
-    notFound();
+    // Attempt to handle as Site Static Page
+    const [sitePages, settings] = await Promise.all([
+        getStaticPages(),
+        getSiteSettings()
+    ]);
+    
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const page = sitePages?.find((p: any) => p.path === subdomain) as StaticPage | undefined;
+
+    if (!page) {
+        notFound();
+    }
+
+    const primaryColor = settings.primaryColor || "#007ab2";
+
+    return (
+        <div className="min-h-screen bg-slate-50 font-sans text-slate-800 flex flex-col">
+          <PublicNavbar 
+            title={settings.siteTitle} 
+            primaryColor={primaryColor}
+            menuItems={settings.navigationItems} 
+            user={user}
+            dashboardUrl="/site-admin"
+          />
+    
+          {/* Custom Hero logic */}
+          {page.showHeaderImage && page.headerImage ? (
+            <div 
+              className="relative overflow-hidden py-20 bg-slate-900"
+              style={{
+                backgroundImage: `url(${page.headerImage})`,
+                backgroundSize: 'cover',
+                backgroundPosition: 'center',
+              }}
+            >
+              <div className="absolute inset-0 bg-slate-900/60 backdrop-blur-[2px]" />
+              
+              <div className="max-w-7xl mx-auto px-6 relative z-10">
+                <h1 className="text-4xl font-serif font-bold tracking-tight mb-4 text-white">
+                  {page.title}
+                </h1>
+                <div className="h-1.5 w-20 bg-sky-400" />
+                
+                <nav className="flex items-center gap-2 mt-6 text-xs font-bold uppercase tracking-wide">
+                   <Link href="/" className="text-slate-300 hover:text-white">Home</Link>
+                   <span className="text-slate-500">/</span>
+                   <span className="text-sky-300">{page.title}</span>
+                </nav>
+              </div>
+            </div>
+          ) : (
+            <PublicHero
+              title={page.title}
+              description={page.metaDescription || `Learn more about ${page.title}`}
+              show={true}
+              primaryColor={primaryColor}
+            />
+          )}
+    
+          {/* Main Content */}
+          <main className="max-w-7xl mx-auto px-6 py-12 flex-1 w-full bg-white my-8 rounded-sm border border-slate-200 shadow-sm">
+            {/* Breadcrumb (if no custom header) */}
+            {!page.showHeaderImage && (
+              <nav className="text-sm text-[#666] mb-8">
+                <Link href="/" className="hover:underline" style={{ color: primaryColor }}>Home</Link>
+                <span className="mx-2">/</span>
+                <span className="text-[#333] font-bold">{page.title}</span>
+              </nav>
+            )}
+    
+            <div className="grid grid-cols-1 lg:grid-cols-[1fr_250px] gap-12">
+              {/* Main Content */}
+              <article 
+                className="prose prose-slate max-w-none prose-headings:font-serif prose-headings:font-bold prose-headings:tracking-tight prose-a:no-underline hover:prose-a:underline leading-relaxed text-slate-700"
+                style={{
+                  // @ts-expect-error - Custom property for Tailwind typography
+                  '--tw-prose-links': primaryColor,
+                }}
+                dangerouslySetInnerHTML={{ __html: page.content }} 
+              />
+    
+              {/* Sidebar */}
+              <aside className="space-y-8">
+                {/* Related Pages (Other site-wide pages) */}
+                {sitePages && sitePages.length > 1 && (
+                  <div className="bg-slate-50 border border-slate-200 p-6 rounded-sm">
+                    <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wide mb-4 border-b border-slate-200 pb-2">
+                      Site Information
+                    </h3>
+                    <ul className="space-y-3">
+                      {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
+                      {sitePages.map((p: any) => (
+                         <li key={p.id}>
+                           <Link 
+                             href={`/${p.path}`}
+                             className={`text-sm font-medium block transition-all ${p.path === subdomain ? 'font-bold pl-2 border-l-2' : 'text-slate-600 hover:text-slate-900 hover:pl-1'}`}
+                             style={p.path === subdomain ? { color: primaryColor, borderColor: primaryColor } : {}}
+                           >
+                             {p.title}
+                           </Link>
+                         </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </aside>
+            </div>
+          </main>
+    
+          <PublicFooter 
+            siteTitle={settings.siteTitle} 
+            content={settings.siteDescription}
+            links={settings.footerLinks}
+          />
+        </div>
+      );
   }
 
   // Fetch current issue (latest published)
@@ -77,17 +230,8 @@ export default async function JournalHomePage({ params }: { params: Promise<{ su
   });
 
   // Prepare Navigation Items
-  const menuItems = journal.navigationMenus.length > 0
-    ? journal.navigationMenus.map(item => ({
-        label: item.label,
-        url: item.url || (item.pageId ? `/page/${item.page?.path}` : '#')
-      }))
-    : [
-        { label: "Current", url: "/" },
-        { label: "Archives", url: "/issue/archive" },
-        { label: "Announcements", url: "/announcements" },
-        { label: "About", url: "/about" },
-    ];
+  const menuItems = getNavigationMenu(journal.navigationMenus);
+  const footerItems = getFooterMenu(journal.navigationMenus);
 
   return (
     <div className="min-h-screen bg-white font-sans text-[#333] flex flex-col">
@@ -95,17 +239,24 @@ export default async function JournalHomePage({ params }: { params: Promise<{ su
       <PublicNavbar 
         title={journal.name}
         logoUrl={journal.logoUrl}
-        primaryColor={"#007ab2"}
+        primaryColor={journal.primaryColor || "#007ab2"}
         menuItems={menuItems}
         user={user}
         dashboardUrl="/dashboard"
       />
 
-       <PublicHero
+      <StatTracker 
+        journalId={journal.id} 
+        type="JOURNAL_HOME" 
+      />
+
+      {/* Hero Section */}
+      <PublicHero
           title={journal.name}
           description={journal.description || `Welcome to ${journal.name}`}
           show={true}
-          primaryColor={"#007ab2"}
+          primaryColor={journal.primaryColor || "#007ab2"}
+          heroBackgroundUrl={journal.heroBackgroundUrl}
        />
 
       {/* Main Content */}
@@ -149,7 +300,7 @@ export default async function JournalHomePage({ params }: { params: Promise<{ su
                           <article key={article.id} className="py-6 first:pt-0">
                             <h4 className="text-lg font-serif font-bold mb-2 leading-tight">
                               <Link 
-                                href={`/article/${article.id}`}
+                                href={`/article/view/${article.id}`}
                                 className="hover:underline"
                                 style={{ color: journal.primaryColor || '#007ab2' }}
                               >
@@ -161,13 +312,13 @@ export default async function JournalHomePage({ params }: { params: Promise<{ su
                             </div>
                             <div className="flex gap-3 text-xs font-bold tracking-wide">
                               <Link 
-                                href={`/article/${article.id}`}
+                                href={`/article/view/${article.id}`}
                                 className="px-3 py-1 bg-slate-100 text-slate-600 rounded-sm hover:bg-slate-200 transition-colors"
                               >
                                 ABSTRACT
                               </Link>
                               <Link 
-                                href={`/article/${article.id}`}
+                                href={`/article/view/${article.id}`}
                                 className="px-3 py-1 bg-slate-100 text-slate-600 rounded-sm hover:bg-slate-200 transition-colors"
                               >
                                 PDF
@@ -227,30 +378,42 @@ export default async function JournalHomePage({ params }: { params: Promise<{ su
           {/* Right Sidebar */}
           <aside className="space-y-8">
             {/* Information */}
-            <div className="border border-slate-200 rounded-sm overflow-hidden">
-              <h3 className="text-sm font-bold text-slate-700 px-4 py-3 bg-slate-50 border-b border-slate-200 uppercase tracking-widest">
-                Information
-              </h3>
-              <nav className="p-0">
-                <ul className="divide-y divide-slate-100">
-                  <li>
-                    <Link href="/information/readers" className="block px-4 py-3 text-sm text-slate-600 hover:text-blue-600 hover:bg-slate-50 transition-colors">
-                      For Readers
-                    </Link>
-                  </li>
-                  <li>
-                    <Link href="/information/authors" className="block px-4 py-3 text-sm text-slate-600 hover:text-blue-600 hover:bg-slate-50 transition-colors">
-                      For Authors
-                    </Link>
-                  </li>
-                  <li>
-                    <Link href="/information/librarians" className="block px-4 py-3 text-sm text-slate-600 hover:text-blue-600 hover:bg-slate-50 transition-colors">
-                      For Librarians
-                    </Link>
-                  </li>
-                </ul>
-              </nav>
-            </div>
+            {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
+            {((journal as any).readersInfo || (journal as any).authorsInfo || (journal as any).librariansInfo) && (
+              <div className="border border-slate-200 rounded-sm overflow-hidden">
+                <h3 className="text-sm font-bold text-slate-700 px-4 py-3 bg-slate-50 border-b border-slate-200 uppercase tracking-widest">
+                  Information
+                </h3>
+                <nav className="p-0">
+                  <ul className="divide-y divide-slate-100">
+                    {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
+                    {(journal as any).readersInfo && (
+                      <li>
+                        <Link href="/information/readers" className="block px-4 py-3 text-sm text-slate-600 hover:text-blue-600 hover:bg-slate-50 transition-colors">
+                          For Readers
+                        </Link>
+                      </li>
+                    )}
+                    {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
+                    {(journal as any).authorsInfo && (
+                      <li>
+                        <Link href="/information/authors" className="block px-4 py-3 text-sm text-slate-600 hover:text-blue-600 hover:bg-slate-50 transition-colors">
+                          For Authors
+                        </Link>
+                      </li>
+                    )}
+                    {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
+                    {(journal as any).librariansInfo && (
+                      <li>
+                        <Link href="/information/librarians" className="block px-4 py-3 text-sm text-slate-600 hover:text-blue-600 hover:bg-slate-50 transition-colors">
+                          For Librarians
+                        </Link>
+                      </li>
+                    )}
+                  </ul>
+                </nav>
+              </div>
+            )}
 
             {/* Language */}
             <div className="border border-slate-200 rounded-sm overflow-hidden">
@@ -274,10 +437,7 @@ export default async function JournalHomePage({ params }: { params: Promise<{ su
        <PublicFooter 
           siteTitle={journal.name}
           content={journal.footerContent}
-          links={[
-              { label: "About", url: "/about" },
-              { label: "Contact", url: "/contact" }
-          ]} // Could be dynamic from journal.navigationMenus too if we had a footer type
+          links={footerItems}
        />
     </div>
   );

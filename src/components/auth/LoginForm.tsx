@@ -31,11 +31,18 @@ export default function LoginForm() {
         setError("Invalid email or password");
         setLoading(false);
       } else {
-        // Successful login
-        router.push(callbackUrl);
-        router.refresh();
+        // Successful login, check if 2FA is required
+        const { getSession } = await import("next-auth/react");
+        const session = await getSession();
+        
+        if (session?.user?.requires2FA) {
+          router.push(`/login/2fa?callbackUrl=${encodeURIComponent(callbackUrl)}`);
+        } else {
+          router.push(callbackUrl);
+          router.refresh();
+        }
       }
-    } catch (err) {
+    } catch {
       setError("An error occurred. Please try again.");
       setLoading(false);
     }

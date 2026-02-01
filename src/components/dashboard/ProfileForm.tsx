@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Save, User, Mail, Globe, Landmark, Loader2 } from "lucide-react";
+import { Save, User, Mail, Globe, Landmark, Loader2, CheckCircle2 } from "lucide-react";
+import { updateProfile } from "@/app/actions/auth-actions";
 
 interface ProfileFormProps {
   user: {
@@ -21,15 +22,22 @@ export default function ProfileForm({ user }: ProfileFormProps) {
     affiliation: user.affiliation || "",
     country: user.country || "",
   });
+  const [message, setMessage] = useState<{ type: 'success' | 'error', text: string } | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
-    // Simulate API call for now since we're focusing on UI/Structure
-    setTimeout(() => {
+    setMessage(null);
+    try {
+      const result = await updateProfile(formData);
+      if (result.success) {
+        setMessage({ type: 'success', text: "Profile updated successfully." });
+      }
+    } catch (err) {
+      setMessage({ type: 'error', text: (err as Error).message });
+    } finally {
       setSaving(false);
-      alert("Profile updated successfully (Simulation)");
-    }, 1000);
+    }
   };
 
   return (
@@ -40,6 +48,12 @@ export default function ProfileForm({ user }: ProfileFormProps) {
       </div>
       
       <form onSubmit={handleSubmit} className="p-8 space-y-6">
+        {message && (
+          <div className={`p-4 rounded-sm flex items-center gap-2 text-xs font-bold uppercase tracking-wide border ${message.type === 'success' ? 'bg-green-50 text-green-700 border-green-100' : 'bg-red-50 text-red-700 border-red-100'}`}>
+            <CheckCircle2 className="w-4 h-4" />
+            {message.text}
+          </div>
+        )}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <div className="space-y-1.5">
             <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Full Name</label>

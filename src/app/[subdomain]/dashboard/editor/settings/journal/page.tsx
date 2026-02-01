@@ -2,11 +2,11 @@ import prisma from "@/lib/prisma";
 import { getJournalBySubdomain } from "@/lib/journal";
 import { notFound } from "next/navigation";
 import MastheadManager from "@/components/settings/MastheadManager";
+import ContactManager from "@/components/settings/ContactManager";
 import SectionsManager from "@/components/settings/SectionsManager";
-import UsersManager from "@/components/settings/UsersManager";
+import CategoryManager from "@/components/settings/CategoryManager";
 import DoiManager from "@/components/settings/DoiManager";
-import { UserWithJournalRoles } from "@/components/settings/UsersManager";
-import { Info, ListTree, Users, Fingerprint } from "lucide-react";
+import { Info, ListTree, Fingerprint, Mail, Tags } from "lucide-react";
 
 export default async function JournalSettingsPage({ 
   params,
@@ -26,28 +26,13 @@ export default async function JournalSettingsPage({
     orderBy: { title: 'asc' }
   });
 
-  const enrolledUsers = await prisma.user.findMany({
-    where: {
-      roles: {
-        some: { journalId: journal.id }
-      }
-    },
-    select: {
-      id: true,
-      fullName: true,
-      email: true,
-      roles: {
-        where: { journalId: journal.id },
-        select: { role: true }
-      }
-    },
-    orderBy: { fullName: 'asc' }
-  });
+
 
   const tabs = [
     { id: "masthead", label: "Masthead", icon: Info },
+    { id: "contact", label: "Contact", icon: Mail },
     { id: "sections", label: "Sections", icon: ListTree },
-    { id: "users", label: "Users & Roles", icon: Users },
+    { id: "categories", label: "Categories", icon: Tags },
     { id: "doi", label: "DOI Settings", icon: Fingerprint },
   ];
 
@@ -80,8 +65,9 @@ export default async function JournalSettingsPage({
 
         <div className="flex-1">
           {tab === "masthead" && <MastheadManager journal={journal} />}
+          {tab === "contact" && <ContactManager journal={journal} />}
           {tab === "sections" && <SectionsManager journalId={journal.id} sections={sections} />}
-          {tab === "users" && <UsersManager journalId={journal.id} initialUsers={enrolledUsers as unknown as UserWithJournalRoles[]} />}
+          {tab === "categories" && <CategoryManager journalId={journal.id} />}
           {tab === "doi" && <DoiManager journalId={journal.id} initialPrefix={journal.doiPrefix} />}
         </div>
       </div>

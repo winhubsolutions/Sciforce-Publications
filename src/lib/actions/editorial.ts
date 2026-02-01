@@ -9,7 +9,6 @@ export async function checkPlagiarism(submissionId: string) {
   // Mock API call to Turnitin/iThenticate
   const score = Math.floor(Math.random() * 25); // Random score 0-25%
   
-  // @ts-expect-error - Prisma client generation sync
   await prisma.plagiarismCheck.create({
     data: {
       submissionId,

@@ -2,18 +2,34 @@
 
 import { useState } from "react";
 import { searchSubmissions } from "@/app/actions/search-actions";
-import { Search, Calendar, User, FileText, ChevronRight, Loader2 } from "lucide-react";
+import { Search, User, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { format } from "date-fns";
 
-export default function SearchClient({ journalId, subdomain }: { journalId: string, subdomain: string }) {
+interface SearchResult {
+  id: string;
+  title: string;
+  abstract?: string | null;
+  author: {
+    fullName: string;
+    affiliation?: string | null;
+  };
+  datePublished?: Date | null;
+  issue?: {
+    number: string;
+    year: number;
+    volume?: { number: number } | null;
+  } | null;
+}
+
+export default function SearchClient({ journalId }: { journalId: string; subdomain: string }) {
   const [filters, setFilters] = useState({
     query: "",
     author: "",
     dateFrom: "",
     dateTo: ""
   });
-  const [results, setResults] = useState<any[]>([]);
+  const [results, setResults] = useState<SearchResult[]>([]);
   const [searched, setSearched] = useState(false);
   const [loading, setLoading] = useState(false);
 
@@ -22,7 +38,7 @@ export default function SearchClient({ journalId, subdomain }: { journalId: stri
     setLoading(true);
     setSearched(true);
     try {
-      const data = await searchSubmissions(journalId, filters);
+      const data = await searchSubmissions(journalId, filters) as unknown as SearchResult[];
       setResults(data);
     } catch (err) {
       console.error(err);
@@ -114,7 +130,7 @@ export default function SearchClient({ journalId, subdomain }: { journalId: stri
                           <div key={submission.id} className="bg-white border border-slate-200 p-6 shadow-sm hover:border-[#007ab2] transition-colors group">
                                <div className="flex justify-between items-start gap-4">
                                    <div className="space-y-2">
-                                       <Link href={`/${subdomain}/article/${submission.id}`} className="text-lg font-bold text-[#1a2b3c] group-hover:text-[#007ab2] transition-colors">
+                                       <Link href={`/article/view/${submission.id}`} className="text-lg font-bold text-[#1a2b3c] group-hover:text-[#007ab2] transition-colors">
                                             {submission.title}
                                        </Link>
                                        <div className="text-sm text-slate-600 font-medium">
@@ -134,12 +150,6 @@ export default function SearchClient({ journalId, subdomain }: { journalId: stri
                                            </div>
                                        )}
                                    </div>
-                                   <Link 
-                                      href={`/${subdomain}/article/${submission.id}`}
-                                      className="px-4 py-2 bg-slate-100 text-[#007ab2] text-[10px] font-black uppercase tracking-widest hover:bg-[#007ab2] hover:text-white transition-colors"
-                                    >
-                                      PDF
-                                   </Link>
                                </div>
                           </div>
                       ))}

@@ -31,6 +31,9 @@ interface LocalJournal {
   twitterUrl?: string | null;
   facebookUrl?: string | null;
   linkedinUrl?: string | null;
+  readersInfo?: string | null;
+  authorsInfo?: string | null;
+  librariansInfo?: string | null;
   staticPages: LocalStaticPage[];
   navigationMenus: { id: string; type: string; label: string; url?: string | null; page?: { path: string } | null }[];
 }
@@ -85,7 +88,19 @@ export default async function CustomPage({
   if (!journal) notFound();
 
   // Find the custom page
-  const page = journal.staticPages.find(p => p.path === path);
+  let page = journal.staticPages.find(p => p.path === path);
+  
+  // Fallback for Information paths if they don't have a dedicated StaticPage
+  if (!page) {
+    if (path === 'readers' && journal.readersInfo) {
+      page = { id: 'info-readers', path: 'readers', title: 'Information For Readers', content: journal.readersInfo };
+    } else if (path === 'authors' && journal.authorsInfo) {
+      page = { id: 'info-authors', path: 'authors', title: 'Information For Authors', content: journal.authorsInfo };
+    } else if (path === 'librarians' && journal.librariansInfo) {
+      page = { id: 'info-librarians', path: 'librarians', title: 'Information For Librarians', content: journal.librariansInfo };
+    }
+  }
+
   if (!page) notFound();
 
   return (

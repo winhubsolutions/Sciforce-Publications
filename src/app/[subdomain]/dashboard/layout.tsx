@@ -4,6 +4,8 @@ import Link from "next/link";
 import EditorialSidebar from "@/components/layout/EditorialSidebar";
 import Breadcrumbs from "@/components/layout/Breadcrumbs";
 import UserMenu from "@/components/layout/UserMenu";
+import { getCurrentUser } from "@/lib/auth";
+import { redirect } from "next/navigation";
 
 export default async function DashboardLayout({
   children,
@@ -19,10 +21,15 @@ export default async function DashboardLayout({
     notFound();
   }
 
+  const user = await getCurrentUser();
+  if (!user) {
+    redirect("/login");
+  }
+
   return (
     <div className="flex min-h-screen bg-[#f3f5f7]">
       {/* OJS-Style Dark Sidebar */}
-      <EditorialSidebar journalName={journal.name} />
+      <EditorialSidebar journalName={journal.name} journalId={journal.id} />
 
       {/* Main Content */}
       <div className="flex-1 flex flex-col w-full min-w-0">

@@ -46,7 +46,7 @@ export async function generateSitemap(journalId: string, baseUrl: string) {
     const lastmod = issue.datePublished?.toISOString().split('T')[0] || new Date().toISOString().split('T')[0];
     urls.push(`
   <url>
-    <loc>${baseUrl}/issue/${issue.id}</loc>
+    <loc>${baseUrl}/issue/view/${issue.id}</loc>
     <lastmod>${lastmod}</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
@@ -58,17 +58,17 @@ export async function generateSitemap(journalId: string, baseUrl: string) {
     const lastmod = article.datePublished?.toISOString().split('T')[0] || new Date().toISOString().split('T')[0];
     urls.push(`
   <url>
-    <loc>${baseUrl}/article/${article.id}</loc>
+    <loc>${baseUrl}/article/view/${article.id}</loc>
     <lastmod>${lastmod}</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>`);
   });
 
-  // Static pages
+  // System Pages
   urls.push(`
   <url>
-    <loc>${baseUrl}/archive</loc>
+    <loc>${baseUrl}/issue/archive</loc>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>`);
@@ -86,6 +86,25 @@ export async function generateSitemap(journalId: string, baseUrl: string) {
     <changefreq>weekly</changefreq>
     <priority>0.5</priority>
   </url>`);
+
+  // Custom Static Pages
+  const staticPages = await prisma.staticPage.findMany({
+    where: {
+        journalId,
+        showInSitemap: true
+    }
+  });
+
+  staticPages.forEach(page => {
+    const lastmod = page.updatedAt.toISOString().split('T')[0];
+    urls.push(`
+  <url>
+    <loc>${baseUrl}/${page.path}</loc>
+    <lastmod>${lastmod}</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+  </url>`);
+  });
 
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">

@@ -402,40 +402,57 @@ Stored as JSON:
    - Implement in `layout.tsx`
 
 2. **Hero Background Images**
-   - Add `heroBackgroundUrl` to Journal model
-   - Update `PublicHero` component
+   - ✅ Implemented `heroBackgroundUrl` in Journal model
+   - ✅ Updated `PublicHero` and page components
+   - ✅ Type-safe integration with Prisma Client
 
 3. **Navigation Menu Builder**
-   - Admin UI to add/reorder/delete menu items
-   - Dropdown support
-   - Prevent deletion of system routes
+   - ✅ Admin UI to add/reorder/delete menu items
+   - ✅ Full Dropdown support for system and custom items
+   - ✅ Prevent deletion of system routes
+   - ✅ Integrated with Static Pages for easy linking
 
 4. **XML Sitemaps**
-   - Verify parent sitemap includes all journals
-   - Verify journal sitemaps include all pages
+   - ✅ Parent sitemap includes all journals
+   - ✅ Journal sitemaps include all pages (articles, issues, static pages)
+   - ✅ Corrected custom page pathing
+   - ✅ Dynamic baseUrl based on environment
 
 5. **Image Optimization**
-   - Replace `<img>` with Next.js `<Image>` in `PublicNavbar`
-   - Add image optimization for covers/logos
+   - ✅ Replaced `<img>` with Next.js `<Image>` in `PublicNavbar`
+   - ✅ Added image optimization for covers/logos/hero backgrounds
+   - ✅ Configured remote patterns in `next.config.ts`
 
 ### Medium Priority
 
 6. **Search Functionality**
-   - Implement journal search on parent site
-   - Article search within journals
+   - ✅ Implemented journal search on parent site
+   - ✅ Article search within journals with type safety
+   - ✅ Advanced filtering by author and date
+   - ✅ Branded search results with Navbar and Footer
+7. **User Management**
+   - ✅ User roles (Admin, Editor, Reviewer, Author, Reader)
+   - ✅ Granular sidebar permissions and server action guards
+   - ✅ User invitation system (Email-based enrollment & account creation)
+     - Note: Includes "Quick Invite" feature for existing users.
+8. **RSS Feeds**
+   - ✅ Per-journal RSS feeds
+   - ✅ Latest published articles feed
+   - ✅ XML escaping and standard compliance
 
-7. **RSS Feeds**
-   - Per-journal RSS feeds
-   - Latest articles feed
+9. **OAI-PMH**
+   - ✅ Metadata harvesting endpoint at `/oai`
+   - ✅ Dublin Core (oai_dc) export
+   - ✅ Date filtering (`from`, `until`)
+   - ✅ Set filtering (`issue:ID`)
+   - ✅ `ListSets` verb implementation
+   - ✅ `GetRecord` and `ListRecords` verbs supported
 
-8. **OAI-PMH**
-   - Metadata harvesting endpoint
-   - Dublin Core export
-
-9. **Analytics**
-   - Usage statistics
-   - Download tracking
-   - Geographic data
+10. **Analytics**
+    - ✅ Usage statistics (Article Views, Issue Views, Page Views)
+    - ✅ Download tracking (Galley/PDF views)
+    - ✅ Reporting Dashboard for Editors (Visual Charts & Tables)
+    - 🚧 Geographic data (Basic IP logging implemented)
 
 ### Low Priority
 
@@ -448,8 +465,9 @@ Stored as JSON:
     - Font selection
 
 12. **Social Sharing**
-    - Share buttons on articles
-    - Social media cards
+    - ✅ Share buttons on articles (Twitter, LinkedIn, Facebook, Email)
+    - ✅ Copy Link functionality
+    - ✅ Brand-matched styling
 
 ---
 
@@ -626,9 +644,10 @@ src/
 
 ### Announcements
 
-- [ ] List displays
-- [ ] Dates formatted correctly
-- [ ] Anchor links work
+- [x] List displays
+- [x] Dates formatted correctly
+- [x] Anchor links work
+- [x] Dynamic Footers integrated
 
 ---
 
@@ -667,6 +686,10 @@ npm run build
 - Monitor database performance
 - Implement rate limiting
 
+### Removed Features (Pending Full Implementation)
+
+- **Article Figures**: Placeholder images removed from Article View. Needs File-to-Figure mapping logic.
+
 ---
 
 ## 📖 Documentation Links
@@ -679,5 +702,5 @@ npm run build
 ---
 
 **Last Updated**: January 31, 2026
-**Version**: 1.0.0
-**Status**: Production Ready (with noted TODOs)
+**Version**: 1.1.0
+**Status**: Production Ready (Base Features Complete)

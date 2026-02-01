@@ -7,6 +7,7 @@ import StepUpload from "./StepUpload";
 import StepMetadata from "./StepMetadata";
 import StepConfirmation from "./StepConfirmation";
 import StepComplete from "./StepComplete";
+import { createDraftSubmission } from "@/app/actions/submission-actions";
 
 interface SubmissionWizardProps {
   journalId: string;
@@ -24,7 +25,29 @@ export interface WizardData {
 export default function SubmissionWizard({ journalId }: SubmissionWizardProps) {
   const [currentStep, setCurrentStep] = useState(1);
   const [submissionId, setSubmissionId] = useState<string | null>(null);
+  const [initializing, setInitializing] = useState(false);
   
+  // Create draft immediately or when moving past Step 1
+  const ensureDraft = async () => {
+     if (submissionId) return submissionId;
+     setInitializing(true);
+     try {
+        const id = await createDraftSubmission(journalId);
+        setSubmissionId(id);
+        return id;
+     } catch (e) {
+        console.error("Failed to create draft", e);
+        alert("Failed to initialize submission. Please try again.");
+        return null;
+     } finally {
+        setInitializing(false);
+     }
+  };
+
+  const handleStartNext = async () => {
+      const id = await ensureDraft();
+      if (id) nextStep();
+  };
   // Shared state across steps
   const [data, setData] = useState<WizardData>({
     requirementsChecked: false,
@@ -48,26 +71,30 @@ export default function SubmissionWizard({ journalId }: SubmissionWizardProps) {
   return (
     <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
       {/* Step Indicator */}
-      <div className="bg-slate-50 border-b border-slate-200 p-8">
-        <div className="flex items-center justify-between relative">
-          <div className="absolute left-0 top-1/2 w-full h-0.5 bg-slate-200 -z-10" />
+      {/* Step Indicator */}
+      <div className="bg-white border-b border-[#ddd] px-8 py-6">
+        <div className="flex items-center justify-between relative max-w-3xl mx-auto">
+          {/* Progress Line */}
+          <div className="absolute left-0 top-4 w-full h-[2px] bg-[#e0e0e0] -z-10" />
+          
           {steps.map((step) => {
-             const Icon = step.icon;
              const isActive = step.id === currentStep;
              const isCompleted = step.id < currentStep;
              
              return (
-               <div key={step.id} className="flex flex-col items-center gap-2 bg-slate-50 px-4">
-                  <div className={`w-10 h-10 rounded-full flex items-center justify-center border-2 transition-all ${
-                    isActive 
-                      ? "bg-indigo-600 border-indigo-600 text-white shadow-lg shadow-indigo-200" 
+               <div key={step.id} className="flex flex-col items-center gap-2 bg-white px-2 cursor-default">
+                  <div 
+                    className={`w-8 h-8 rounded-full flex items-center justify-center text-[12px] font-bold border-[2px] transition-all relative
+                    ${isActive 
+                      ? "bg-[#007ab2] border-[#007ab2] text-white shadow-sm" 
                       : isCompleted
-                        ? "bg-emerald-500 border-emerald-500 text-white"
-                        : "bg-white border-slate-300 text-slate-400"
-                  }`}>
-                    {isCompleted ? <CheckCircle className="w-5 h-5" /> : <Icon className="w-5 h-5" />}
+                        ? "bg-white border-[#007ab2] text-[#007ab2]"
+                        : "bg-white border-[#ccc] text-[#999]"
+                    }`}
+                  >
+                    {isCompleted ? <CheckCircle className="w-4 h-4" /> : step.id}
                   </div>
-                  <span className={`text-xs font-bold uppercase tracking-wider ${isActive ? "text-indigo-600" : "text-slate-500"}`}>
+                  <span className={`text-[11px] uppercase tracking-wide font-bold ${isActive ? "text-[#007ab2]" : "text-[#777]"}`}>
                     {step.label}
                   </span>
                </div>
@@ -80,9 +107,10 @@ export default function SubmissionWizard({ journalId }: SubmissionWizardProps) {
       <div className="p-8 min-h-[400px]">
         {currentStep === 1 && (
            <StepStart 
-             onNext={nextStep} 
+             onNext={handleStartNext} 
              data={data} 
              updateData={(d) => setData({...data, ...d})} 
+             loading={initializing}
            />
         )}
         {currentStep === 2 && (
@@ -90,6 +118,7 @@ export default function SubmissionWizard({ journalId }: SubmissionWizardProps) {
              onNext={nextStep} 
              onBack={prevStep}
              journalId={journalId}
+             submissionId={submissionId!} // Asserting non-null because handleStartNext ensures it
              data={data}
              updateData={(d) => setData({...data, ...d})}
            />
@@ -104,13 +133,15 @@ export default function SubmissionWizard({ journalId }: SubmissionWizardProps) {
         )}
         {currentStep === 4 && (
            <StepConfirmation 
-             onNext={(id) => {
-                setSubmissionId(id);
-                nextStep();
+             onNext={async () => {
+                 // Finalize calls server action usually, but step 4 handles it?
+                 // Actually StepConfirmation logic usually just confirms. 
+                 // We will verify StepConfirmation implementation in a moment.
+                 nextStep();
              }}
              onBack={prevStep}
              data={data}
-             journalId={journalId}
+             submissionId={submissionId!}
            />
         )}
         {currentStep === 5 && (

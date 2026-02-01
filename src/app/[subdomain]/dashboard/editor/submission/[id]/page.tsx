@@ -2,6 +2,7 @@ import { getJournalBySubdomain } from "@/lib/journal";
 import prisma from "@/lib/prisma";
 import { notFound } from "next/navigation";
 import SubmissionWorkflowTabs from "@/components/workflow/SubmissionWorkflowTabs";
+import WorkflowHeader from "@/components/workflow/WorkflowHeader";
 
 export default async function SubmissionDetailPage({ 
   params 
@@ -21,12 +22,39 @@ export default async function SubmissionDetailPage({
         include: { reviewer: true }
       },
       files: true,
-      auditLogs: {
-        include: { user: true },
-        orderBy: { createdAt: 'desc' }
-      },
+      reviewRounds: true,
       decisionLogs: {
         include: { editor: true },
+        orderBy: { createdAt: 'desc' }
+      },
+      discussions: {
+        include: {
+          messages: {
+            include: {
+              user: {
+                select: {
+                  id: true,
+                  fullName: true,
+                  email: true
+                }
+              }
+            }
+          },
+          participants: {
+            include: {
+              user: {
+                select: {
+                  id: true,
+                  fullName: true,
+                  email: true
+                }
+              }
+            }
+          }
+        }
+      },
+      auditLogs: {
+        include: { user: true },
         orderBy: { createdAt: 'desc' }
       }
     }
@@ -34,22 +62,34 @@ export default async function SubmissionDetailPage({
 
   if (!submission) notFound();
 
-  return (
-    <div className="space-y-6">
-      <div className="space-y-2">
-         <div className="flex items-center gap-2">
-            <span className="px-2 py-0.5 rounded text-xs font-semibold bg-slate-100 text-slate-600 ring-1 ring-slate-200">
-               {submission.status}
-            </span>
-            <span className="text-slate-400 text-sm">/ {submission.id}</span>
-         </div>
-         <h1 className="text-2xl font-bold text-slate-900 tracking-tight">{submission.title}</h1>
-         <p className="text-slate-500 text-sm">
-            {submission.author.fullName}
-         </p>
-      </div>
+  const issues = await prisma.issue.findMany({
+    where: { journalId: journal.id },
+    include: { volume: true },
+    orderBy: { datePublished: 'desc' }
+  });
 
-      <SubmissionWorkflowTabs submission={submission} />
+  const sections = await prisma.section.findMany({
+    where: { journalId: journal.id },
+    orderBy: { title: 'asc' }
+  });
+
+  return (
+    <div className="min-h-screen bg-[#e8eced] -m-4 md:-m-6 selection:bg-[#007ab2]/10">
+      <WorkflowHeader submission={submission} />
+
+      <div className="mx-10 mb-12">
+        <SubmissionWorkflowTabs 
+          submission={{
+            ...submission,
+            status: submission.status as string,
+            stage: submission.stage as string,
+            files: submission.files.map(f => ({ ...f, type: f.type || '' })),
+            reviewRounds: submission.reviewRounds.map(r => ({ ...r, status: r.status?.toString() || null }))
+          }} 
+          issues={issues}
+          sections={sections}
+        />
+      </div>
     </div>
   );
 }

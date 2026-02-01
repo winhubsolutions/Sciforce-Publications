@@ -1,5 +1,5 @@
 import prisma from "@/lib/prisma";
-import { getJournalBySubdomain } from "@/lib/journal";
+import { getJournalBySubdomain, JournalWithMenus } from "@/lib/journal";
 import { getCurrentUser } from "@/lib/auth";
 import { notFound } from "next/navigation";
 import Link from "next/link";
@@ -8,6 +8,7 @@ import PublicHero from "@/components/public-site/PublicHero";
 import PublicFooter from "@/components/public-site/PublicFooter";
 import { Metadata } from "next";
 import Image from "next/image";
+import { getNavigationMenu } from "@/lib/navigation-utils";
 
 export async function generateMetadata({ 
   params 
@@ -38,7 +39,7 @@ export default async function IssueArchivePage({
   params: Promise<{ subdomain: string }> 
 }) {
   const { subdomain } = await params;
-  const journal = await getJournalBySubdomain(subdomain);
+  const journal = await getJournalBySubdomain(subdomain) as JournalWithMenus;
   const user = await getCurrentUser();
   
   if (!journal) notFound();
@@ -58,17 +59,7 @@ export default async function IssueArchivePage({
   });
 
   // Prepare Menu Items
-  const menuItems = journal.navigationMenus?.length > 0
-    ? journal.navigationMenus.map(item => ({
-        label: item.label,
-        url: item.url || (item.pageId ? `/page/${item.page?.path}` : '#')
-      }))
-    : [
-        { label: "Current", url: "/" },
-        { label: "Archives", url: "/issue/archive" },
-        { label: "Announcements", url: "/announcements" },
-        { label: "About", url: "/about" },
-    ];
+  const menuItems = getNavigationMenu(journal.navigationMenus);
 
   const primaryColor = journal.primaryColor || "#007ab2";
 
@@ -88,6 +79,7 @@ export default async function IssueArchivePage({
         description={`Browse all published issues of ${journal.name}`}
         show={true}
         primaryColor={primaryColor}
+        heroBackgroundUrl={journal.heroBackgroundUrl}
       />
 
       <main className="max-w-[1200px] mx-auto px-4 py-8 flex-1 w-full">
@@ -112,7 +104,7 @@ export default async function IssueArchivePage({
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-6">
                {issues.map(issue => (
                   <div key={issue.id} className="flex flex-col group">
-                      <Link href={`/issue/${issue.id}`} className="block mb-3">
+                      <Link href={`/issue/view/${issue.id}`} className="block mb-3">
                         <div className="w-full aspect-[3/4] bg-slate-100 border-2 border-slate-200 flex items-center justify-center text-slate-600 text-xs font-bold mb-2 group-hover:border-current transition-colors rounded-sm overflow-hidden shadow-sm" style={{ borderColor: 'var(--hover-color, #ddd)', '--hover-color': primaryColor } as React.CSSProperties}>
                              {issue.coverImage ? (
                                  <Image 
@@ -132,7 +124,7 @@ export default async function IssueArchivePage({
                         </div>
                       </Link>
                       
-                      <Link href={`/issue/${issue.id}`} className="font-bold text-sm hover:underline mb-1 line-clamp-2" style={{ color: primaryColor }}>
+                      <Link href={`/issue/view/${issue.id}`} className="font-bold text-sm hover:underline mb-1 line-clamp-2" style={{ color: primaryColor }}>
                           {issue.title || `Vol. ${issue.volume?.number || '—'} No. ${issue.number} (${issue.year})`}
                       </Link>
                       

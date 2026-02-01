@@ -105,3 +105,23 @@ export async function deleteSection(sectionId: string) {
 
   revalidatePath(`/dashboard/editor/settings`);
 }
+
+export async function updateJournalAccessSettings(journalId: string, accessSettings: any) {
+  const journal = await prisma.journal.findUnique({
+      where: { id: journalId },
+      select: { settings: true }
+  });
+  
+  const currentSettings = (journal?.settings as Record<string, any>) || {};
+  const newSettings = { ...currentSettings, access: accessSettings }; 
+
+  await prisma.journal.update({
+      where: { id: journalId },
+      data: {
+          settings: newSettings
+      }
+  });
+
+  revalidatePath(`/dashboard/editor/users`);
+  return { success: true };
+}

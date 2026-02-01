@@ -1,21 +1,15 @@
-import { PrismaClient } from "@prisma/client";
-import "dotenv/config";
 
-const prisma = new PrismaClient({
-  datasources: {
-    db: {
-      url: process.env.DATABASE_URL
-    }
-  }
-});
+import { PrismaClient } from '@prisma/client';
+
+const prisma = new PrismaClient();
 
 async function main() {
-  console.log("Testing connection with explicit URL...");
   try {
-    const result = await prisma.$queryRaw`SELECT 1 as result`;
-    console.log("Connection successful:", result);
-  } catch (e) {
-    console.error("Connection failed:", e);
+    const journal = await prisma.journal.findFirst();
+    console.log('Journal found:', journal?.subdomain);
+    console.log('Thumbnail URL property exists:', 'thumbnailUrl' in (journal || {}));
+  } catch (error) {
+    console.error('Error:', error);
   } finally {
     await prisma.$disconnect();
   }

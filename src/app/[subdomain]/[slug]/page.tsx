@@ -1,39 +1,14 @@
 import { notFound } from "next/navigation";
-import { getJournalBySubdomain } from "@/lib/journal";
+import { getJournalBySubdomain, JournalWithMenus } from "@/lib/journal";
+import { StaticPage } from "@prisma/client";
 import { getCurrentUser } from "@/lib/auth";
 import Link from "next/link";
 import type { Metadata } from 'next';
 import PublicNavbar from "@/components/public-site/PublicNavbar";
 import PublicHero from "@/components/public-site/PublicHero";
 import PublicFooter from "@/components/public-site/PublicFooter";
-
-// Define local types to resolve stale Prisma client issues in IDE
-interface LocalStaticPage {
-  id: string;
-  path: string;
-  title: string;
-  content: string;
-  metaDescription?: string | null;
-  keywords?: string | null;
-  isNoIndex?: boolean;
-  showInSitemap?: boolean;
-  headerImage?: string | null;
-  showHeaderImage?: boolean;
-}
-
-interface LocalJournal {
-  id: string;
-  subdomain: string;
-  name: string;
-  description?: string | null;
-  logoUrl?: string | null;
-  issn?: string | null;
-  publisher?: string | null;
-  footerContent?: string | null;
-  primaryColor?: string | null;
-  staticPages: LocalStaticPage[];
-  navigationMenus: { id: string; type: string; label: string; url?: string | null; pageId?: string | null; page?: { path: string } | null }[];
-}
+import { getNavigationMenu } from "@/lib/navigation-utils";
+import StatTracker from "@/components/stats/StatTracker";
 
 export async function generateMetadata({ 
   params 
@@ -41,11 +16,11 @@ export async function generateMetadata({
   params: Promise<{ subdomain: string, slug: string }> 
 }): Promise<Metadata> {
   const { subdomain, slug } = await params;
-  const journal = await getJournalBySubdomain(subdomain) as unknown as LocalJournal;
+  const journal = await getJournalBySubdomain(subdomain) as JournalWithMenus;
   
   if (!journal) return {};
   
-  const page = journal.staticPages.find(p => p.path === slug);
+  const page = journal.staticPages.find((p: StaticPage) => p.path === slug);
   if (!page) return {};
 
   const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000';
@@ -80,7 +55,7 @@ export default async function CatchAllSlugPage({
   params: Promise<{ subdomain: string, slug: string }> 
 }) {
   const { subdomain, slug } = await params;
-  const journal = await getJournalBySubdomain(subdomain) as unknown as LocalJournal;
+  const journal = await getJournalBySubdomain(subdomain) as JournalWithMenus;
   const user = await getCurrentUser();
 
   if (!journal) notFound();
@@ -90,18 +65,7 @@ export default async function CatchAllSlugPage({
   if (!page) notFound();
 
   // Prepare Menu Items
-  const menuItems = journal.navigationMenus?.length > 0
-    ? journal.navigationMenus.map(item => ({
-        label: item.label,
-        url: item.url || (item.pageId ? `/page/${item.page?.path}` : '#')
-      }))
-    : [
-        { label: "Current", url: "/" },
-        { label: "Archives", url: "/issue/archive" },
-        { label: "Announcements", url: "/announcements" },
-        { label: "About", url: "/about" },
-    ];
-
+  const menuItems = getNavigationMenu(journal.navigationMenus);
   const primaryColor = journal.primaryColor || "#007ab2";
 
   return (
@@ -115,7 +79,12 @@ export default async function CatchAllSlugPage({
         dashboardUrl="/dashboard"
       />
 
-      {/* Custom Hero with optional background image */}
+      <StatTracker 
+        journalId={journal.id} 
+        type="STATIC_PAGE_VIEW" 
+      />
+
+      {/* Custom Hero logic */}
       {page.showHeaderImage && page.headerImage ? (
         <div 
           className="relative overflow-hidden py-20 bg-slate-900"
@@ -146,6 +115,7 @@ export default async function CatchAllSlugPage({
           description={page.metaDescription || `Learn more about ${page.title}`}
           show={true}
           primaryColor={primaryColor}
+          heroBackgroundUrl={journal.heroBackgroundUrl}
         />
       )}
 
@@ -165,7 +135,7 @@ export default async function CatchAllSlugPage({
           <article 
             className="prose prose-slate max-w-none prose-headings:font-serif prose-headings:font-bold prose-headings:tracking-tight prose-a:no-underline hover:prose-a:underline leading-relaxed text-slate-700"
             style={{
-              // @ts-ignore
+              // @ts-expect-error - Custom property for Tailwind typography
               '--tw-prose-links': primaryColor,
             }}
             dangerouslySetInnerHTML={{ __html: page.content }} 
@@ -180,7 +150,7 @@ export default async function CatchAllSlugPage({
                   Related Pages
                 </h3>
                 <ul className="space-y-3">
-                  {journal.staticPages.map(p => (
+                  {journal.staticPages.map((p: StaticPage) => (
                      <li key={p.id}>
                        <Link 
                          href={`/${p.path}`}

@@ -13,7 +13,9 @@ export async function GET(
     return new Response('Journal not found', { status: 404 });
   }
 
-  const baseUrl = `https://${subdomain}.example.com`; // Update with actual domain
+  const host = request.headers.get('host') || '';
+  const protocol = host.includes('localhost') ? 'http' : 'https';
+  const baseUrl = `${protocol}://${host}`;
   const sitemap = await generateSitemap(journal.id, baseUrl);
 
   return new Response(sitemap, {

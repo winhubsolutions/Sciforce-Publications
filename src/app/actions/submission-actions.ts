@@ -11,18 +11,15 @@ interface SubmissionData {
   tempFileId: string | null;
 }
 
-export async function submitArticle(journalId: string, data: SubmissionData) {
+export async function createDraftSubmission(journalId: string) {
   const user = await getCurrentUser();
   if (!user) throw new Error("Unauthorized");
 
-  // In a real app, `tempFileId` would be looked up in a temp storage table 
-  // and moved to permanent storage. For MVP/Parity Stub, we create a record.
-
   const submission = await prisma.submission.create({
     data: {
-      title: data.title,
-      abstract: data.abstract,
-      status: "SUBMITTED",
+      title: "Untitled Submission",
+      abstract: "",
+      status: "SUBMITTED", // Temporarily using SUBMITTED, ideally should be INCOMPLETE
       stage: SubmissionStage.SUBMISSION,
       dateSubmitted: new Date(),
       journalId: journalId,
@@ -30,31 +27,63 @@ export async function submitArticle(journalId: string, data: SubmissionData) {
     }
   });
 
-  // If we had a file (stub logic)
-  if (data.tempFileId) {
-     await prisma.submissionFile.create({
-        data: {
-           submissionId: submission.id,
-           type: "MANUSCRIPT",
-           fileStage: "SUBMISSION",
-           path: "/files/stub/manuscript.docx",
-           originalName: "manuscript.docx",
-           mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-           revision: 1
-        }
-     });
-  }
+  return submission.id;
+}
+
+export async function finalizeSubmission(submissionId: string, data: SubmissionData) {
+  const user = await getCurrentUser();
+  if (!user) throw new Error("Unauthorized");
+
+  await prisma.submission.update({
+    where: { id: submissionId },
+    data: {
+      title: data.title,
+      abstract: data.abstract,
+      status: "SUBMITTED",
+      dateSubmitted: new Date(), // Update timestamp to actual submission time
+    }
+  });
 
   // Log the action
   await prisma.auditLog.create({
     data: {
       action: "SUBMISSION_CREATED",
       userId: user.id,
-      submissionId: submission.id,
-      details: "Author submitted new article."
+      submissionId: submissionId,
+      details: "Author finalized submission."
     }
   });
 
   revalidatePath("/dashboard/author");
-  return submission.id;
+  return submissionId;
 }
+
+export async function deleteSubmission(submissionId: string) {
+  const user = await getCurrentUser();
+  if (!user || !user.isSiteAdmin) {
+    // Check if user is editor for this specific journal
+    const submission = await prisma.submission.findUnique({
+      where: { id: submissionId },
+      include: { journal: { include: { roles: { where: { userId: user?.id, role: "EDITOR" } } } } }
+    });
+    
+    if (!submission || submission.journal.roles.length === 0) {
+      throw new Error("Unauthorized: Only editors or site admins can delete submissions.");
+    }
+  }
+
+  // Delete all related records manually since cascade might not be set in schema
+  await prisma.$transaction([
+    prisma.auditLog.deleteMany({ where: { submissionId } }),
+    prisma.decisionLog.deleteMany({ where: { submissionId } }),
+    prisma.reviewAssignment.deleteMany({ where: { submissionId } }),
+    prisma.submissionFile.deleteMany({ where: { submissionId } }),
+    prisma.usageStat.deleteMany({ where: { submissionId } }),
+    prisma.plagiarismCheck.deleteMany({ where: { submissionId } }),
+    prisma.submission.delete({ where: { id: submissionId } })
+  ]);
+
+  revalidatePath("/dashboard/editor");
+  return { success: true };
+}
+

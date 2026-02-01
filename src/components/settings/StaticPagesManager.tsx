@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { getStaticPages, saveStaticPage, deleteStaticPage } from "@/app/actions/static-page-actions";
+import { uploadBrandingFile } from "@/app/actions/upload-actions";
 import { Save, Plus, Trash2, Edit2, Loader2, Link as LinkIcon, Info, FileText, PenTool, Image as ImageIcon } from "lucide-react";
 import RichTextEditor from "@/components/ui/RichTextEditor";
 
@@ -18,11 +19,13 @@ interface StaticPage {
     showHeaderImage?: boolean;
 }
 
-export default function StaticPagesManager({ journalId }: { journalId: string }) {
+export default function StaticPagesManager({ journalId }: { journalId?: string }) {
   const [pages, setPages] = useState<StaticPage[]>([]);
   const [loading, setLoading] = useState(true);
   const [editingPage, setEditingPage] = useState<Partial<StaticPage> | null>(null);
   const [saving, setSaving] = useState(false);
+  const [uploadingHeader, setUploadingHeader] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     async function load() {
@@ -73,10 +76,46 @@ export default function StaticPagesManager({ journalId }: { journalId: string })
     }
   };
 
+  const handleHeaderImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !editingPage) return;
+
+    setUploadingHeader(true);
+    const formData = new FormData();
+    formData.append("file", file);
+    if (journalId) formData.append("journalId", journalId);
+    formData.append("type", "page-header");
+
+    try {
+        const res = await uploadBrandingFile(formData);
+        if (res.success) {
+            setEditingPage({ ...editingPage, headerImage: res.path });
+        }
+    } catch (error) {
+        console.error(error);
+        alert("Upload failed.");
+    } finally {
+        setUploadingHeader(false);
+        if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  };
+
+  const triggerHeaderUpload = () => {
+    fileInputRef.current?.click();
+  };
+
   if (loading) return <div className="p-8 text-center text-slate-400"><Loader2 className="w-5 h-5 animate-spin mx-auto" /></div>;
 
   return (
     <div className="space-y-6">
+       <input 
+           type="file" 
+           ref={fileInputRef} 
+           className="hidden" 
+           accept="image/*" 
+           onChange={handleHeaderImageUpload} 
+       />
+
        <div className="flex justify-between items-center bg-slate-50 p-4 border border-slate-200">
           <div>
             <h3 className="text-xs font-black text-slate-700 uppercase tracking-widest">Custom Pages</h3>
@@ -149,13 +188,23 @@ export default function StaticPagesManager({ journalId }: { journalId: string })
                    {editingPage.showHeaderImage && (
                       <div className="space-y-2 animate-in fade-in slide-in-from-top-1 duration-200">
                          <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest block">Background Image URL</label>
-                         <input 
-                           type="text" 
-                           value={editingPage.headerImage || ""} 
-                           onChange={e => setEditingPage({...editingPage, headerImage: e.target.value})}
-                           className="ojs-input text-[10px] font-mono"
-                           placeholder="https://.../background.jpg"
-                         />
+                         <div className="flex gap-2">
+                            <input 
+                                type="text" 
+                                value={editingPage.headerImage || ""} 
+                                onChange={e => setEditingPage({...editingPage, headerImage: e.target.value})}
+                                className="ojs-input text-[10px] font-mono flex-1"
+                                placeholder="https://.../background.jpg"
+                            />
+                            <button
+                                type="button"
+                                onClick={triggerHeaderUpload}
+                                disabled={uploadingHeader}
+                                className="px-3 py-1 bg-slate-100 border border-slate-200 text-slate-600 text-[10px] font-bold hover:bg-slate-200 rounded-sm"
+                            >
+                                {uploadingHeader ? <Loader2 className="w-3 h-3 animate-spin" /> : "Upload"}
+                            </button>
+                         </div>
                          <p className="text-[8px] text-slate-400 font-bold uppercase">Use high-quality, academic images (e.g. library, microscopes, abstract geometric patterns).</p>
                       </div>
                    )}

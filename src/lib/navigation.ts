@@ -1,3 +1,5 @@
+// import { NavigationMenuItem, StaticPage } from '@prisma/client';
+
 export interface NavItem {
   id: string;
   label: string;
@@ -6,6 +8,7 @@ export interface NavItem {
   order: number;
   type: 'PRIMARY' | 'FOOTER';
   parentId?: string | null;
+  pageId?: string | null;
   children?: NavItem[];
 }
 
@@ -17,20 +20,31 @@ export const SYSTEM_NAV_ITEMS: NavItem[] = [
   { id: 'sys-about', label: 'About', url: '/about', order: -6, isSystem: true, type: 'PRIMARY' },
 ];
 
-export function getMergedNavigation(dbItems: any[]): NavItem[] {
+export type NavigationInput = {
+  id: string;
+  label: string;
+  url?: string | null;
+  pageId?: string | null;
+  page?: { path: string } | null;
+  type?: string;
+  parentId?: string | null;
+  order?: number | null;
+};
+
+export function getMergedNavigation(dbItems: NavigationInput[], includeSystemItems: boolean = true): NavItem[] {
   // Transform DB items to our NavItem interface
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const customItems: NavItem[] = (dbItems || []).map((item: any) => ({
+  const customItems: NavItem[] = (dbItems || []).map(item => ({
     id: item.id,
     label: item.label,
     url: item.page ? `/${item.page.path}` : (item.url || '/'),
     order: item.order || 0,
     type: (item.type || 'PRIMARY') as 'PRIMARY' | 'FOOTER',
     parentId: item.parentId || null,
+    pageId: item.pageId || null,
     isSystem: false
   }));
 
-  const allItems = [...SYSTEM_NAV_ITEMS, ...customItems];
+  const allItems = [...(includeSystemItems ? SYSTEM_NAV_ITEMS : []), ...customItems];
   
   // Build hierarchy
   const itemMap = new Map<string, NavItem>();

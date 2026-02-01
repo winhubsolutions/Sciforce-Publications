@@ -2,15 +2,14 @@
 
 import { useState, useEffect } from "react";
 import { getRecommendedByAuthor, getRecommendedBySimilarity } from "@/app/actions/recommendation-actions";
-import { FileText, User, Sparkles } from "lucide-react";
+import { User, Sparkles } from "lucide-react";
 import Link from "next/link";
 
 interface RelatedArticlesProps {
   submissionId: string;
-  subdomain: string;
 }
 
-export default function RelatedArticles({ submissionId, subdomain }: RelatedArticlesProps) {
+export default function RelatedArticles({ submissionId }: RelatedArticlesProps) {
   const [byAuthor, setByAuthor] = useState<any[]>([]);
   const [bySimilarity, setBySimilarity] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -47,7 +46,7 @@ export default function RelatedArticles({ submissionId, subdomain }: RelatedArti
             {byAuthor.map(article => (
               <Link
                 key={article.id}
-                href={`/${subdomain}/article/${article.id}`}
+                href={`/article/view/${article.id}`}
                 className="block group"
               >
                 <h4 className="text-sm font-bold text-slate-800 group-hover:text-[#007ab2] transition-colors">
@@ -72,7 +71,7 @@ export default function RelatedArticles({ submissionId, subdomain }: RelatedArti
             {bySimilarity.map(article => (
               <Link
                 key={article.id}
-                href={`/${subdomain}/article/${article.id}`}
+                href={`/article/view/${article.id}`}
                 className="block group"
               >
                 <h4 className="text-sm font-bold text-slate-800 group-hover:text-[#007ab2] transition-colors">

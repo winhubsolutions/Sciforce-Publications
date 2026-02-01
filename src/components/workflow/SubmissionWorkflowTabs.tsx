@@ -1,381 +1,600 @@
 "use client";
 
 import { useState } from "react";
-import { 
-  MessageSquare, 
-  CheckCircle, 
-  UserPlus,
-  Download,
-  Fingerprint,
-  Activity,
-  User as UserIcon,
-  Info
-} from "lucide-react";
-import { format } from "date-fns";
-
+import { useRouter } from "next/navigation";
 import ReviewerAssignmentModal from "./modals/ReviewerAssignmentModal";
 import RecordDecisionModalComponent from "@/components/submissions/RecordDecisionModal";
 import SchedulePublicationModal from "@/components/submissions/SchedulePublicationModal";
-import { assignDOI } from "@/app/actions/doi-actions";
+import CancelCopyeditingModal from "@/components/submissions/CancelCopyeditingModal";
+import CopyeditingStage from "./CopyeditingStage";
+import DiscussionsManager from "./DiscussionsManager";
+import SubmissionFilesManager from "./SubmissionFilesManager";
+import ParticipantsPanel from "./ParticipantsPanel";
+import PublicationTabs from "../publication/PublicationTabs";
+import ActivityLogModal from "./modals/ActivityLogModal";
+import SubmissionMetadataModal from "./modals/SubmissionMetadataModal";
 import AiInsightsPanel from "./AiInsightsPanel";
 import PlagiarismPanel from "./PlagiarismPanel";
-import EditorialHistory from "./EditorialHistory";
-import CopyeditingStage from "./CopyeditingStage";
+import { Users, HelpCircle } from "lucide-react";
+
+export interface SubmissionFile {
+  id: string;
+  fileStage: string;
+  path: string;
+  originalName: string | null;
+  createdAt?: string | Date | null;
+  type: string;
+  mimeType: string | null;
+  revision: number;
+}
+
+interface ReviewAssignment {
+  id: string;
+  status: string;
+  reviewer?: {
+    fullName: string;
+  } | null;
+  reviewRoundId?: string | null;
+  reviewMethod?: string | null;
+}
+
+interface ReviewRound {
+  id: string;
+  round: number;
+  status?: string | null;
+}
 
 interface SubmissionData {
   id: string;
   journalId: string;
-  files: { 
-    id: string; 
-    originalName?: string | null; 
-    path: string; 
-    type: string;
-    fileStage: string;
-    revision: number;
-  }[];
-  reviews: { id: string; status: string; reviewer: { fullName: string } }[];
+  files: SubmissionFile[];
+  reviews: ReviewAssignment[];
+  reviewRounds: ReviewRound[];
   abstract: string;
   doi: string | null;
-  author: {
+  author?: {
     fullName: string;
     email: string;
-  };
+  } | null;
   dateSubmitted: Date | string;
+  status: string;
+  stage?: string;
+  sectionId?: string | null;
 }
 
 interface WorkflowTabsProps {
   submission: SubmissionData;
+  issues?: { id: string }[];
+  sections?: { id: string; title: string }[];
 }
 
-export default function SubmissionWorkflowTabs({ submission }: WorkflowTabsProps) {
-  const [activeTab, setActiveTab] = useState<"submission" | "review" | "copyediting" | "production" | "history">("submission");
+type WorkflowMainTab = "workflow" | "publication";
+type StageTabId = "submission" | "review" | "copyediting" | "production";
+
+export default function SubmissionWorkflowTabs({
+  submission,
+  issues = [],
+  sections = [],
+}: WorkflowTabsProps) {
+  const [mainTab, setMainTab] = useState<WorkflowMainTab>("workflow");
+  const [activeTab, setActiveTab] = useState<StageTabId>(
+    (submission.stage?.toLowerCase() as StageTabId) || "submission",
+  );
+
+  const STAGE_ORDER: StageTabId[] = [
+    "submission",
+    "review",
+    "copyediting",
+    "production",
+  ];
+  const currentStageIndex = STAGE_ORDER.indexOf(
+    (submission.stage?.toLowerCase() as StageTabId) || "submission",
+  );
+  const activeStageIndex = STAGE_ORDER.indexOf(activeTab);
+  const isFutureStage = activeStageIndex > currentStageIndex;
+
+  // Determine the latest round number to set as active default
+  const latestRound =
+    submission.reviewRounds && submission.reviewRounds.length > 0
+      ? Math.max(...submission.reviewRounds.map((r) => r.round))
+      : 1;
+
+  const [activeReviewRound, setActiveReviewRound] = useState(latestRound);
   const [isDecisionModalOpen, setIsDecisionModalOpen] = useState(false);
   const [isScheduleModalOpen, setIsScheduleModalOpen] = useState(false);
+  const [isCancelCopyeditingOpen, setIsCancelCopyeditingOpen] = useState(false);
+  const [isActivityLogOpen, setIsActivityLogOpen] = useState(false);
+  const [isMetadataModalOpen, setIsMetadataModalOpen] = useState(false);
+
+  // Status mapping for stage colors (from images)
+  const getStageColorClass = (tabId: StageTabId) => {
+    if (tabId === activeTab) {
+      if (tabId === "copyediting") return "active";
+      return "active";
+    }
+    return "";
+  };
+
+  const router = useRouter();
+
+  const handleRefresh = () => {
+    router.refresh();
+  };
 
   return (
-    <div className="space-y-4">
-      {/* OJS Industrial Tabs Header */}
-      <div className="flex bg-[#e8eced] rounded-t-sm p-0.5 w-fit border border-[#cbd5e1] border-b-0 shadow-sm">
-        <TabButton active={activeTab === "submission"} onClick={() => setActiveTab("submission")} label="Submission" count={submission.files.length} />
-        <TabButton active={activeTab === "review"} onClick={() => setActiveTab("review")} label="Review" count={submission.reviews.length} />
-        <TabButton active={activeTab === "copyediting"} onClick={() => setActiveTab("copyediting")} label="Copyediting" />
-        <TabButton active={activeTab === "production"} onClick={() => setActiveTab("production")} label="Production" />
-        <TabButton active={activeTab === "history"} onClick={() => setActiveTab("history")} label="Editorial History" />
+    <div className="flex flex-col">
+      {/* 1. Main Tab Navigation (Workflow / Publication) - Above the container */}
+      <div className="ojs-main-nav">
+        <button
+          onClick={() => setMainTab("workflow")}
+          className={`ojs-main-tab ${mainTab === "workflow" ? "active" : ""}`}
+        >
+          Workflow
+        </button>
+        <button
+          onClick={() => setMainTab("publication")}
+          className={`ojs-main-tab ${mainTab === "publication" ? "active" : ""}`}
+        >
+          Publication
+        </button>
       </div>
 
-      <div className="flex flex-col lg:flex-row gap-6">
-        {/* Main Stage Content - Utilitarian Style */}
-        <div className="flex-1 space-y-6">
-          <div className="ojs-box">
-             <div className="ojs-box-header flex items-center justify-between">
-                <span>{activeTab.toUpperCase()} DETAILS</span>
-                <span className="text-[9px] opacity-50 font-black">ID: {submission.id.slice(-6).toUpperCase()}</span>
-             </div>
-             <div className="p-6">
-                {activeTab === "submission" && <SubmissionStage submission={submission} />}
-                {activeTab === "review" && <ReviewStage submission={submission} />}
-                {activeTab === "copyediting" && <CopyeditingStage submissionId={submission.id} files={submission.files} />}
-                {activeTab === "production" && (
-                   <ProductionStage 
+      {/* 2. Main White Container */}
+      <div className="ojs-workflow-container">
+        {mainTab === "publication" ? (
+          <div className="p-10">
+            <PublicationTabs
+              submission={submission}
+              issues={issues}
+              sections={sections}
+            />
+          </div>
+        ) : (
+          <div className="flex flex-col">
+            {/* 3. Stage Navigation Bar - At top of container */}
+            <div className="ojs-stage-nav">
+              <div className="ojs-stage-tabs-flex">
+                <StageNavButton
+                  id="submission"
+                  onClick={setActiveTab}
+                  label="Submission"
+                  colorClass={getStageColorClass("submission")}
+                />
+                <StageNavButton
+                  id="review"
+                  onClick={setActiveTab}
+                  label="Review"
+                  colorClass={getStageColorClass("review")}
+                />
+                <StageNavButton
+                  id="copyediting"
+                  onClick={setActiveTab}
+                  label="Copyediting"
+                  colorClass={getStageColorClass("copyediting")}
+                />
+                <StageNavButton
+                  id="production"
+                  onClick={setActiveTab}
+                  label="Production"
+                  colorClass={getStageColorClass("production")}
+                />
+              </div>
+              <button className="flex items-center gap-1.5 text-[11px] font-bold text-slate-400 hover:text-[var(--ojs-primary)] transition-colors uppercase tracking-widest hidden md:flex pr-10">
+                <HelpCircle className="w-4 h-4" />
+                Help
+              </button>
+            </div>
+
+            {/* 4. Internal Layout Grid */}
+            <div className="flex flex-col lg:flex-row gap-0 items-stretch">
+              {/* Main Content Area (Left) */}
+              <div className="ojs-main-content">
+                <div className="ojs-stage-content">
+                  {isFutureStage && (
+                    <div className="mb-6 bg-amber-50 border border-amber-200 p-4 rounded-md flex items-start gap-3">
+                      <div className="w-5 h-5 bg-amber-600 rounded-full flex items-center justify-center text-white text-[10px] font-black shrink-0 mt-0.5">
+                        !
+                      </div>
+                      <div className="space-y-1">
+                        <p className="text-[13px] font-bold text-amber-900">
+                          This stage has not been initiated.
+                        </p>
+                        <p className="text-[12px] text-amber-700 leading-tight">
+                          This stage of the workflow remains inactive until a
+                          decision is made to move the submission here from the
+                          previous stage.
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
+                  {activeTab === "submission" && (
+                    <SubmissionStage
                       submission={submission}
-                      onSchedule={() => setIsScheduleModalOpen(true)}
-                   />
-                )}
-                {activeTab === "history" && <EditorialHistory submissionId={submission.id} />}
-             </div>
-          </div>
-        </div>
+                      onRefresh={handleRefresh}
+                    />
+                  )}
+                  {activeTab === "review" && !isFutureStage && (
+                    <ReviewStage
+                      submission={submission}
+                      activeRound={activeReviewRound}
+                      setActiveRound={setActiveReviewRound}
+                      onRefresh={handleRefresh}
+                    />
+                  )}
+                  {activeTab === "copyediting" && !isFutureStage && (
+                    <CopyeditingStage
+                      submissionId={submission.id}
+                      files={submission.files}
+                      currentUserId="current-user-id"
+                    />
+                  )}
+                  {activeTab === "production" && !isFutureStage && (
+                    <ProductionStage
+                      submission={submission}
+                      onRefresh={handleRefresh}
+                    />
+                  )}
+                </div>
+              </div>
 
-        {/* Dense Sidebar - OJS Style */}
-        <div className="w-full lg:w-80 space-y-4">
-          <div className="ojs-box">
-             <div className="ojs-box-header">ACTIONS</div>
-             <div className="p-4 space-y-2">
-                <button 
-                   onClick={() => setIsDecisionModalOpen(true)}
-                   className="w-full ojs-btn ojs-btn-primary flex items-center justify-center gap-2"
-                >
-                   <CheckCircle className="w-3.5 h-3.5" /> Record Decision
-                </button>
-                {activeTab === "submission" && (
-                   <button className="w-full ojs-btn ojs-btn-secondary flex items-center justify-center gap-2">
-                      <MessageSquare className="w-3.5 h-3.5" /> Send to Review
-                   </button>
-                )}
-             </div>
-          </div>
+              {/* Sidebar Column (Right) */}
+              <div className="ojs-sidebar">
+                {/* Actions Panel */}
+                <div className="ojs-box">
+                  <div className="ojs-box-header">Actions</div>
+                  <div className="p-4 space-y-3">
+                    {activeTab === "copyediting" ? (
+                      <>
+                        <button
+                          disabled={isFutureStage}
+                          className="w-full ojs-btn ojs-btn-primary disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                          Send To Production
+                        </button>
+                        <button
+                          onClick={() => setIsCancelCopyeditingOpen(true)}
+                          className="w-full ojs-btn bg-white border-slate-200 text-pink-600 hover:bg-pink-50 font-bold"
+                        >
+                          Cancel Copyediting
+                        </button>
+                      </>
+                    ) : activeTab === "production" ? (
+                      <>
+                        <button
+                          onClick={() => setIsScheduleModalOpen(true)}
+                          className="w-full ojs-btn ojs-btn-primary disabled:opacity-50 disabled:cursor-not-allowed"
+                          disabled={isFutureStage}
+                        >
+                          Schedule For Publication
+                        </button>
+                        <button className="w-full ojs-btn ojs-btn-secondary">
+                          Send to Copyediting
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <button
+                          onClick={() => setIsDecisionModalOpen(true)}
+                          className="w-full ojs-btn ojs-btn-primary disabled:opacity-50 disabled:cursor-not-allowed"
+                          disabled={isFutureStage}
+                        >
+                          Record Decision
+                        </button>
 
-          <div className="ojs-box">
-             <div className="ojs-box-header">SUBMISSION METADATA</div>
-             <div className="p-4 space-y-3">
-                <MetadataRow label="ID" value={submission.id.slice(-6).toUpperCase()} mono />
-                <MetadataRow label="Date" value={format(new Date(submission.dateSubmitted), "yyyy-MM-dd")} />
-                <MetadataRow label="Section" value="Research Article" />
-                <MetadataRow label="Primary" value={submission.author.fullName} />
-             </div>
+                        {activeTab === "submission" && (
+                          <button
+                            onClick={() => setIsDecisionModalOpen(true)}
+                            className="w-full ojs-btn ojs-btn-secondary"
+                          >
+                            Send to Review
+                          </button>
+                        )}
+                      </>
+                    )}
+                    <div className="pt-2 space-y-1 border-t border-slate-100">
+                      <button
+                        onClick={() => setIsActivityLogOpen(true)}
+                        className="w-full text-left px-3 py-2 text-[12px] font-semibold text-slate-600 hover:text-[var(--ojs-primary)] hover:bg-slate-50 rounded-md transition-all"
+                      >
+                        Editorial History
+                      </button>
+                      <button
+                        onClick={() => setIsMetadataModalOpen(true)}
+                        className="w-full text-left px-3 py-2 text-[12px] font-semibold text-slate-600 hover:text-[var(--ojs-primary)] hover:bg-slate-50 rounded-md transition-all"
+                      >
+                        Submission Metadata
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Participants Panel */}
+                <ParticipantsPanel
+                  submissionId={submission.id}
+                  journalId={submission.journalId}
+                />
+
+                {/* AI & Integrity Panel */}
+                <div className="space-y-4">
+                  <AiInsightsPanel submissionId={submission.id} />
+                  <PlagiarismPanel submissionId={submission.id} />
+                </div>
+
+                {/* Submission ID */}
+                <div className="pt-4 flex items-center justify-between px-1 text-slate-400">
+                  <span className="text-[10px] font-bold uppercase tracking-wider">
+                    Submission ID
+                  </span>
+                  <span className="text-[11px] font-mono">
+                    {submission.id.slice(0, 8)}...
+                  </span>
+                </div>
+              </div>
+            </div>
           </div>
-          
-          <AiInsightsPanel submissionId={submission.id} />
-          <PlagiarismPanel submissionId={submission.id} />
-        </div>
+        )}
       </div>
 
-      <RecordDecisionModalComponent 
+      <RecordDecisionModalComponent
         isOpen={isDecisionModalOpen}
         onClose={() => setIsDecisionModalOpen(false)}
         submissionId={submission.id}
+        stage={
+          activeTab.toUpperCase() as
+            | "SUBMISSION"
+            | "REVIEW"
+            | "COPYEDITING"
+            | "PRODUCTION"
+        }
+        round={activeTab === "review" ? activeReviewRound : 1}
       />
 
-      <SchedulePublicationModal 
+      <SchedulePublicationModal
         isOpen={isScheduleModalOpen}
         onClose={() => setIsScheduleModalOpen(false)}
         submissionId={submission.id}
         journalId={submission.journalId}
       />
+
+      <ActivityLogModal
+        isOpen={isActivityLogOpen}
+        onClose={() => setIsActivityLogOpen(false)}
+        submissionId={submission.id}
+      />
+
+      <SubmissionMetadataModal
+        isOpen={isMetadataModalOpen}
+        onClose={() => setIsMetadataModalOpen(false)}
+        submission={submission}
+      />
+
+      <CancelCopyeditingModal
+        submissionId={submission.id}
+        isOpen={isCancelCopyeditingOpen}
+        onClose={() => {
+          setIsCancelCopyeditingOpen(false);
+          handleRefresh();
+        }}
+        stage={submission.stage as "SUBMISSION" | "REVIEW" | "COPYEDITING" | "PRODUCTION"}
+      />
     </div>
   );
 }
 
-function MetadataRow({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
-  return (
-    <div className="flex flex-col">
-       <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{label}</span>
-       <span className={`text-xs font-bold text-slate-700 ${mono ? 'font-mono' : ''}`}>{value}</span>
-    </div>
-  );
-}
-
-function TabButton({ active, onClick, label, count }: { active: boolean; onClick: () => void; label: string; count?: number }) {
+function StageNavButton({
+  id,
+  onClick,
+  label,
+  colorClass,
+}: {
+  id: StageTabId;
+  onClick: (id: StageTabId) => void;
+  label: string;
+  colorClass: string;
+}) {
   return (
     <button
-      onClick={onClick}
-      className={`
-        px-4 py-2 text-[11px] font-bold uppercase tracking-widest border-r border-[#cbd5e1] flex items-center gap-2 transition-all 
-        ${active 
-            ? 'bg-white text-[#1a2b3c] border-t-2 border-t-[#007ab2]' 
-            : 'text-slate-500 hover:bg-white/50'
-        }
-      `}
+      onClick={() => onClick(id)}
+      className={`ojs-stage-tab ${colorClass}`}
     >
       {label}
-      {count !== undefined && count > 0 && (
-        <span className={`px-2 py-0.5 rounded-full text-[10px] ${active ? 'bg-[#007ab2] text-white' : 'bg-slate-200 text-slate-500'}`}>
-          {count}
-        </span>
-      )}
     </button>
   );
 }
 
-function SubmissionStage({ submission }: { submission: SubmissionData }) {
+function SubmissionStage({
+  submission,
+  onRefresh,
+}: {
+  submission: SubmissionData;
+  onRefresh: () => void;
+}) {
   return (
-    <div className="space-y-8">
-      <div>
-        <h4 className="text-[10px] font-black text-[#007ab2] uppercase tracking-[0.2em] mb-3 border-b border-slate-100 pb-2 flex items-center gap-2">
-            <Info className="w-3.5 h-3.5" /> Abstract
-        </h4>
-        <p className="text-sm text-slate-600 leading-relaxed italic border-l-2 border-slate-200 pl-4">
-          {submission.abstract}
-        </p>
-      </div>
-
-      <div>
-        <h4 className="text-[10px] font-black text-[#007ab2] uppercase tracking-[0.2em] mb-3 border-b border-slate-100 pb-2">Submission Files</h4>
-        <table className="ojs-table border border-slate-200">
-           <thead>
-              <tr>
-                 <th>File Name</th>
-                 <th>Stage</th>
-                 <th>Date</th>
-                 <th className="text-right">Actions</th>
-              </tr>
-           </thead>
-           <tbody>
-              {submission.files.filter(f => f.fileStage === "SUBMISSION").length === 0 ? (
-                 <tr><td colSpan={4} className="p-4 text-center text-slate-400 italic">No submission files.</td></tr>
-              ) : (
-                submission.files.filter(f => f.fileStage === "SUBMISSION").map((file) => (
-                 <tr key={file.id} className="hover:bg-slate-50">
-                    <td className="font-bold text-indigo-700 text-xs">
-                        {file.originalName || file.path.split('/').pop()}
-                    </td>
-                    <td><span className="text-[10px] font-black uppercase tracking-tight text-slate-400">{file.type}</span></td>
-                    <td className="text-[10px] font-bold text-slate-500 whitespace-nowrap">rev. {file.revision}</td>
-                    <td className="text-right">
-                       <button className="text-slate-400 hover:text-[#007ab2]"><Download className="w-3.5 h-3.5" /></button>
-                    </td>
-                 </tr>
-                ))
-              )}
-           </tbody>
-        </table>
-      </div>
-
-      <div>
-        <h4 className="text-[10px] font-black text-[#007ab2] uppercase tracking-[0.2em] mb-3 border-b border-slate-100 pb-2 flex items-center gap-2">
-            <UserIcon className="w-3.5 h-3.5" /> Contributors
-        </h4>
-        <div className="flex items-center gap-3 bg-[#f8fafc] p-3 border border-slate-200">
-            <div className="w-10 h-10 border-2 border-slate-200 bg-white flex items-center justify-center text-[#1a2b3c] font-black text-sm">
-                 {submission.author.fullName.charAt(0)}
-            </div>
-            <div>
-                 <div className="text-[11px] font-black text-slate-900 uppercase tracking-widest">{submission.author.fullName}</div>
-                 <div className="text-[10px] font-bold text-[#007ab2]">{submission.author.email}</div>
-            </div>
-        </div>
-      </div>
+    <div className="space-y-12">
+      <SubmissionFilesManager
+        submissionId={submission.id}
+        files={submission.files.filter((f) => f.fileStage === "SUBMISSION")}
+        title="Submission Files"
+        onRefresh={onRefresh}
+      />
+      <DiscussionsManager
+        submissionId={submission.id}
+        currentUserId="current-user-id"
+        stage="SUBMISSION"
+        title="Pre-Review Discussions"
+      />
     </div>
   );
 }
 
-function ReviewStage({ submission }: { submission: SubmissionData }) {
-    const [isAssignModalOpen, setIsAssignModalOpen] = useState(false);
+function ReviewStage({
+  submission,
+  activeRound,
+  setActiveRound,
+  onRefresh,
+}: {
+  submission: SubmissionData;
+  activeRound: number;
+  setActiveRound: (r: number) => void;
+  onRefresh: () => void;
+}) {
+  const [isAssignModalOpen, setIsAssignModalOpen] = useState(false);
 
-    return (
-        <div className="space-y-6">
-            <div className="bg-[#fff9eb] p-4 border border-[#feeeb7] text-[#856404] flex items-center gap-3">
-                <Activity className="w-5 h-5 opacity-50" />
-                <div>
-                   <h4 className="text-[10px] font-black uppercase tracking-widest">Round 1 Review</h4>
-                   <p className="text-xs font-bold">Waiting for reviewer response. All assignments are currently DOUBLE BLIND.</p>
-                </div>
-            </div>
+  // Sort rounds by number
+  const rounds = [...(submission.reviewRounds || [])].sort(
+    (a, b) => a.round - b.round,
+  );
 
-            <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                   <h4 className="text-[10px] font-black text-[#007ab2] uppercase tracking-[0.2em]">Review Assignments</h4>
-                   <button 
-                        onClick={() => setIsAssignModalOpen(true)}
-                        className="text-[10px] font-black text-[#007ab2] uppercase hover:underline flex items-center gap-1"
+  // If no rounds exist yet, show default Round 1
+  const displayRounds: ReviewRound[] =
+    rounds.length > 0 ? rounds : [{ id: "default", round: 1 }];
+
+  // Filter reviewers for the active round
+  const activeRoundData = rounds.find((r) => r.round === activeRound);
+  const roundReviewers = submission.reviews.filter((r) =>
+    activeRoundData ? r.reviewRoundId === activeRoundData.id : true,
+  );
+
+  return (
+    <div className="space-y-6">
+      {/* Round Selection Tabs (OJS Style) */}
+      <div className="flex border-b border-slate-200 bg-slate-50/50 -mx-10 px-10">
+        {displayRounds.map((r) => (
+          <button
+            key={r.id}
+            onClick={() => setActiveRound(r.round)}
+            className={`px-8 py-3.5 text-[12px] font-bold transition-all border-b-2 relative ${
+              activeRound === r.round
+                ? "border-[var(--ojs-primary)] text-[var(--ojs-primary)] bg-white"
+                : "border-transparent text-slate-400 hover:text-slate-600"
+            }`}
+          >
+            ROUND {r.round}
+          </button>
+        ))}
+        <button className="px-6 py-3.5 text-[var(--ojs-primary)] text-[12px] font-bold hover:bg-white transition-colors uppercase tracking-widest">
+          + New Review Round
+        </button>
+      </div>
+
+      <div className="space-y-12 pt-6">
+        <div className="space-y-4">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-[14px] font-bold text-[#333]">Reviewers</span>
+            <button
+              onClick={() => setIsAssignModalOpen(true)}
+              className="ojs-btn-link"
+            >
+              + Add Reviewer
+            </button>
+          </div>
+          <div className="ojs-box mb-0 overflow-hidden">
+            <table className="w-full">
+              <tbody className="divide-y divide-slate-100">
+                {roundReviewers.length === 0 ? (
+                  <tr>
+                    <td colSpan={4} className="p-0">
+                      <div className="empty-state">
+                        <Users className="empty-state-icon" />
+                        <p className="empty-state-text">
+                          No reviewers have been assigned for this round.
+                        </p>
+                        <button
+                          onClick={() => setIsAssignModalOpen(true)}
+                          className="ojs-btn-link mt-2"
+                        >
+                          + Add Reviewer
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ) : (
+                  roundReviewers.map((review: ReviewAssignment) => (
+                    <tr
+                      key={review.id}
+                      className="hover:bg-slate-50 transition-colors"
                     >
-                        <UserPlus className="w-3 h-3" /> Add Reviewer
-                    </button>
-                </div>
-                
-                <table className="ojs-table border border-[#cbd5e1]">
-                   <thead>
-                      <tr>
-                         <th>Reviewer</th>
-                         <th>Method</th>
-                         <th>Status</th>
-                         <th className="text-right">Decision</th>
-                      </tr>
-                   </thead>
-                   <tbody>
-                      {submission.reviews.length === 0 ? (
-                         <tr><td colSpan={4} className="p-8 text-center text-slate-400 italic">No reviewers assigned.</td></tr>
-                      ) : (
-                         submission.reviews.map((review) => (
-                            <tr key={review.id} className="hover:bg-slate-50">
-                               <td className="font-bold text-slate-800 text-xs">{review.reviewer.fullName}</td>
-                               <td><span className="text-[10px] font-black uppercase text-slate-400">Double Blind</span></td>
-                               <td>
-                                  <span className="px-2 py-0.5 rounded-sm bg-slate-100 text-[9px] font-black uppercase text-slate-500 border border-slate-200">
-                                     {review.status}
-                                  </span>
-                               </td>
-                               <td className="text-right">
-                                  {review.status === "COMPLETED" ? (
-                                      <span className="text-[#007ab2] text-[10px] font-black uppercase tracking-tighter">Read Review</span>
-                                  ) : (
-                                      <span className="text-slate-300 text-[10px] font-black uppercase">Pending</span>
-                                  )}
-                               </td>
-                            </tr>
-                         ))
-                      )}
-                   </tbody>
-                </table>
-            </div>
-
-            <ReviewerAssignmentModal 
-                isOpen={isAssignModalOpen} 
-                onClose={() => setIsAssignModalOpen(false)}
-                submissionId={submission.id}
-                journalId={submission.journalId}
-            />
+                      <td className="px-4 py-3 align-middle">
+                        <div className="flex items-center gap-3">
+                          <div className="w-1.5 h-1.5 rounded-full bg-[var(--ojs-primary)]" />
+                          <span className="font-bold text-slate-800">
+                            {review.reviewer?.fullName}
+                          </span>
+                        </div>
+                      </td>
+                      <td className="px-4 py-3 text-slate-500 uppercase text-[10px] font-black tracking-tight align-middle">
+                        {review.reviewMethod?.replace("_", " ") || "Double Blind"}
+                      </td>
+                      <td className="px-4 py-3 align-middle">
+                        <span className="pkpBadge pkpBadge--primary">
+                          {review.status}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 text-right align-middle">
+                        <button className="ojs-btn-link">Read Review</button>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
-    )
+
+        <SubmissionFilesManager
+          submissionId={submission.id}
+          files={submission.files.filter(
+            (f) =>
+              f.fileStage === "REVIEW_ATTACHMENT" ||
+              f.fileStage === "SUBMISSION",
+          )}
+          stage="REVIEW"
+          title="Review Files"
+          onRefresh={onRefresh}
+        />
+
+        <DiscussionsManager
+          submissionId={submission.id}
+          currentUserId="current-user-id"
+          stage="REVIEW"
+          title="Reviewer Discussions"
+        />
+      </div>
+
+      <ReviewerAssignmentModal
+        isOpen={isAssignModalOpen}
+        onClose={() => setIsAssignModalOpen(false)}
+        submissionId={submission.id}
+        journalId={submission.journalId}
+        round={activeRound}
+      />
+    </div>
+  );
 }
 
-function ProductionStage({ submission, onSchedule }: { submission: SubmissionData, onSchedule: () => void }) {
-    const [doi, setDoi] = useState<string | null>(submission.doi);
-    const [loading, setLoading] = useState(false);
-
-    const handleMint = async () => {
-        setLoading(true);
-        try {
-            const result = await mintDoi(submission.id);
-            setDoi(result);
-        } catch {
-            alert("Failed to mint DOI. Ensure prefix is set.");
-        } finally {
-            setLoading(false);
-        }
-    };
-    return (
-        <div className="space-y-8">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-               <div className="bg-[#f8fafc] p-4 border border-slate-200">
-                  <h4 className="text-[10px] font-black uppercase tracking-widest text-[#1a2b3c] mb-2 flex items-center gap-2">
-                     <Fingerprint className="w-3.5 h-3.5" /> Static Identifiers
-                  </h4>
-                  {doi ? (
-                      <div className="flex items-center gap-2">
-                          <span className="text-xs font-mono font-bold text-[#007ab2]">{doi}</span>
-                          <span className="text-[8px] bg-emerald-100 text-emerald-800 px-1 font-black uppercase">Registered</span>
-                      </div>
-                  ) : (
-                      <button 
-                         onClick={handleMint}
-                         disabled={loading}
-                         className="ojs-btn ojs-btn-secondary w-full"
-                      >
-                         {loading ? "Generating..." : "Register DOI"}
-                      </button>
-                  )}
-               </div>
-
-               <div className="bg-[#f8fafc] p-4 border border-slate-200">
-                  <h4 className="text-[10px] font-black uppercase tracking-widest text-[#1a2b3c] mb-2">Scheduling</h4>
-                  <button 
-                      onClick={onSchedule}
-                      className="ojs-btn ojs-btn-primary w-full"
-                  >
-                      Schedule for Publication
-                  </button>
-               </div>
-            </div>
-
-            <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                   <h4 className="text-[10px] font-black text-[#007ab2] uppercase tracking-[0.2em]">Publication Galleys</h4>
-                   <button className="text-[10px] font-black text-[#007ab2] uppercase hover:underline">+ Upload Galley</button>
-                </div>
-                <table className="ojs-table border border-[#cbd5e1]">
-                   <thead>
-                      <tr>
-                         <th>Label</th>
-                         <th>Format</th>
-                         <th className="text-right">Revision</th>
-                      </tr>
-                   </thead>
-                   <tbody>
-                      {submission.files.filter(f => f.fileStage === "GALLEY").length === 0 ? (
-                         <tr><td colSpan={3} className="p-8 text-center text-slate-400 italic">No galleys created yet.</td></tr>
-                      ) : (
-                        submission.files.filter(f => f.fileStage === "GALLEY").map((file) => (
-                         <tr key={file.id}>
-                            <td className="font-bold text-slate-800 text-xs text-indigo-700 underline cursor-pointer truncate max-w-[200px]">{file.originalName || file.path.split('/').pop()}</td>
-                            <td><span className="text-[10px] font-black uppercase tracking-tight text-slate-400">{file.type}</span></td>
-                            <td className="text-right text-[10px] font-bold text-slate-500">v{file.revision}</td>
-                         </tr>
-                        ))
-                      )}
-                   </tbody>
-                </table>
-            </div>
-        </div>
-    )
+function ProductionStage({
+  submission,
+  onRefresh,
+}: {
+  submission: SubmissionData;
+  onRefresh: () => void;
+}) {
+  return (
+    <div className="space-y-12">
+      <SubmissionFilesManager
+        submissionId={submission.id}
+        files={submission.files.filter((f) => f.fileStage === "PRODUCTION")}
+        stage="PRODUCTION"
+        title="Production Ready Files"
+        onRefresh={onRefresh}
+      />
+      <DiscussionsManager
+        submissionId={submission.id}
+        currentUserId="current-user-id"
+        stage="PRODUCTION"
+        title="Production Discussions"
+      />
+    </div>
+  );
 }

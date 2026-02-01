@@ -22,6 +22,9 @@ export default async function IssueDetailPage({
           author: true,
           section: true
         }
+      },
+      galleys: {
+        orderBy: { createdAt: 'desc' }
       }
     }
   });
@@ -29,6 +32,6 @@ export default async function IssueDetailPage({
   if (!issue || issue.journalId !== journal.id) notFound();
 
   return (
-    <IssueDetailManager issue={issue as unknown as any} subdomain={subdomain} />
+    <IssueDetailManager issue={issue as unknown as any} subdomain={subdomain} journalId={journal.id} />
   );
 }

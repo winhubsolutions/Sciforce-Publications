@@ -2,10 +2,9 @@ import Prisma from "@/lib/prisma";
 import { getJournalBySubdomain } from "@/lib/journal";
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import Navbar from "@/components/journal/Navbar";
-import PublicHeader from "@/components/layout/PublicHeader";
 import PDFViewer from "@/components/ui/PDFViewer";
 import { Download, ArrowLeft } from "lucide-react";
+import StatTracker from "@/components/stats/StatTracker";
 
 export default async function GalleyViewPage({ 
   params 
@@ -36,12 +35,18 @@ export default async function GalleyViewPage({
 
   return (
     <div className="min-h-screen bg-[#525659] font-sans">
+      <StatTracker 
+        journalId={journal.id} 
+        submissionId={article.id} 
+        fileId={galley.id} 
+        type="FILE_DOWNLOAD" 
+      />
       {/* Header - Simplified for Reader Mode */}
       <header className="bg-white border-b border-[#ddd] shadow-sm sticky top-0 z-20">
          <div className="max-w-[1400px] mx-auto px-4 h-16 flex items-center justify-between">
             <div className="flex items-center gap-4 overflow-hidden">
                 <Link 
-                  href={`/article/${article.id}`}
+                  href={`/article/view/${article.id}`}
                   className="shrink-0 text-[#007ab2] hover:bg-slate-50 p-2 rounded-full transition-colors"
                   title="Return to Article Details"
                 >

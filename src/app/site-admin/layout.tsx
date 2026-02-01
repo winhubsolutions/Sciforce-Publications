@@ -1,7 +1,8 @@
 import { getCurrentUser } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { LayoutDashboard, BookOpen, Settings, Users, LogOut } from "lucide-react";
+import { LayoutDashboard, BookOpen, Settings, Users } from "lucide-react";
+import LogoutLink from "@/components/auth/LogoutLink";
 
 export default async function SiteAdminLayout({
   children,
@@ -10,7 +11,7 @@ export default async function SiteAdminLayout({
 }) {
   const user = await getCurrentUser();
 
-  if (!user || !(user as any).isSiteAdmin) {
+  if (!user || !user.isSiteAdmin) {
     redirect("/login");
   }
 
@@ -54,16 +55,17 @@ export default async function SiteAdminLayout({
           </Link>
         </nav>
 
-        <div className="p-4 border-t border-slate-700">
-           <div className="flex items-center gap-3 px-3 py-2 text-sm text-slate-300">
-              <div className="w-8 h-8 rounded-full bg-slate-600 flex items-center justify-center font-bold">
+        <div className="p-4 border-t border-slate-700 bg-[#14212e]">
+           <div className="flex items-center gap-3 px-3 py-2 text-sm text-slate-300 mb-2">
+              <div className="w-9 h-9 rounded-full bg-slate-600 flex items-center justify-center font-bold text-white shadow-inner">
                   {user.fullName.charAt(0)}
               </div>
               <div className="flex-1 overflow-hidden">
-                  <div className="truncate font-medium">{user.fullName}</div>
+                  <div className="truncate font-semibold text-white">{user.fullName}</div>
                   <div className="text-xs text-slate-500 truncate">{user.email}</div>
               </div>
            </div>
+           <LogoutLink />
         </div>
       </aside>
 

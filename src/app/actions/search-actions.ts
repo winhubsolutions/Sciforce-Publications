@@ -1,58 +1,174 @@
-"use server";
+'use server'
 
 import prisma from "@/lib/prisma";
 
-export interface SearchFilters {
-  query?: string;
-  author?: string;
-  dateFrom?: string;
-  dateTo?: string;
+export type SearchResult = {
+  type: 'journal' | 'article';
+  id: string;
+  title: string;
+  description?: string;
+  url: string;
+  journalName?: string;
+  authors?: string;
+  publisher?: string;
+  datePublished?: Date | string | null;
+  logoUrl?: string | null;
+  subjects?: string[];
+  journalId?: string;
+  keywords?: string[];
 }
 
-export async function searchSubmissions(journalId: string, filters: SearchFilters) {
-  const { query, author, dateFrom, dateTo } = filters;
+export async function globalSearch(query: string = ""): Promise<SearchResult[]> {
+  const isAll = !query || query.trim().length === 0;
+  
+  const journals = await prisma.journal.findMany({
+    where: isAll ? {} : {
+      OR: [
+        { name: { contains: query, mode: 'insensitive' } },
+        { description: { contains: query, mode: 'insensitive' } }
+      ]
+    },
+    select: { 
+      id: true, 
+      name: true, 
+      description: true, 
+      subdomain: true, 
+      logoUrl: true, 
+      publisher: true, 
+      country: true,
+      categories: {
+        select: { name: true }
+      },
+      volumes: {
+        select: { year: true },
+        take: 1,
+        orderBy: { year: 'asc' }
+      }
+    },
+    take: 10
+  });
 
-  const whereClause: any = {
+  const articles = await prisma.submission.findMany({
+    where: {
+      status: 'PUBLISHED',
+      ...(isAll ? {} : {
+        OR: [
+          { title: { contains: query, mode: 'insensitive' } },
+          { abstract: { contains: query, mode: 'insensitive' } }
+        ]
+      })
+    },
+    select: {
+      id: true,
+      title: true,
+      abstract: true,
+      datePublished: true,
+      subjects: true,
+      keywords: true,
+      journalId: true,
+      authorsJson: true,
+      author: {
+        select: {
+          fullName: true
+        }
+      },
+      journal: {
+        select: {
+          id: true,
+          name: true,
+          subdomain: true,
+          publisher: true
+        }
+      }
+    },
+    orderBy: { datePublished: 'desc' },
+    take: 20
+  });
+
+  // Use base domain from env for proper URL construction
+  const baseDomain = process.env.NEXT_PUBLIC_ROOT_DOMAIN || 'localhost:3000';
+  const protocol = process.env.NODE_ENV === 'production' ? 'https' : 'http';
+
+  const journalResults: SearchResult[] = journals.map(j => ({
+    type: 'journal',
+    id: j.id,
+    title: j.name,
+    description: j.description || '',
+    url: `${protocol}://${j.subdomain}.${baseDomain}`,
+    logoUrl: j.logoUrl,
+    publisher: j.publisher || 'Sciforce Publishing',
+    datePublished: j.volumes?.[0]?.year ? new Date(j.volumes[0].year, 0, 1) : new Date(2026, 0, 1),
+    subjects: j.categories.map(c => c.name)
+  }));
+
+  const articleResults: SearchResult[] = articles.map(a => {
+    let authorsStr = a.author?.fullName || 'Unknown';
+    if (a.authorsJson && Array.isArray(a.authorsJson)) {
+      authorsStr = (a.authorsJson as unknown as { name?: string; fullName?: string }[]).map(au => au.name || au.fullName).join(', ');
+    }
+
+    return {
+      type: 'article',
+      id: a.id,
+      title: a.title,
+      description: a.abstract,
+      url: `${protocol}://${a.journal.subdomain}.${baseDomain}/article/view/${a.id}`,
+      journalName: a.journal.name,
+      authors: authorsStr,
+      publisher: a.journal.publisher || 'Sciforce Publishing',
+      datePublished: a.datePublished ? a.datePublished.toISOString() : null,
+      subjects: a.subjects,
+      keywords: a.keywords,
+      journalId: a.journalId
+    };
+  });
+
+  return [...journalResults, ...articleResults];
+}
+
+// Legacy/Journal-specific search (restored)
+export async function searchSubmissions(journalId: string, filters: { query: string; author: string; dateFrom: string; dateTo: string }) {
+  const whereClause: Record<string, unknown> = {
     journalId,
-    status: "PUBLISHED", // Only search published articles
+    status: 'PUBLISHED',
   };
 
-  // 1. Text Search (Title, Abstract, Keywords)
-  if (query) {
+  if (filters.query) {
     whereClause.OR = [
-      { title: { contains: query, mode: "insensitive" } },
-      { abstract: { contains: query, mode: "insensitive" } },
-      // PostgreSQL doesn't easily support case-insensitive array search without native raw queries or extensions, 
-      // so for now we stick to title/abstract for the main query.
+      { title: { contains: filters.query, mode: 'insensitive' } },
+      { abstract: { contains: filters.query, mode: 'insensitive' } },
+      { keywords: { has: filters.query } } // Assuming keywords is an array of strings
     ];
   }
 
-  // 2. Author Search
-  if (author) {
+  if (filters.author) {
     whereClause.author = {
-      fullName: { contains: author, mode: "insensitive" }
+      fullName: { contains: filters.author, mode: 'insensitive' }
     };
   }
 
-  // 3. Date Range
-  if (dateFrom || dateTo) {
-    whereClause.datePublished = {};
-    if (dateFrom) whereClause.datePublished.gte = new Date(dateFrom);
-    if (dateTo) whereClause.datePublished.lte = new Date(dateTo);
+  if (filters.dateFrom) {
+    whereClause.datePublished = {
+      ...(whereClause.datePublished as any),
+      gte: new Date(filters.dateFrom)
+    };
   }
 
-  const results = await prisma.submission.findMany({
+  if (filters.dateTo) {
+    whereClause.datePublished = {
+      ...(whereClause.datePublished as any),
+      lte: new Date(filters.dateTo)
+    };
+  }
+
+  const submissions = await prisma.submission.findMany({
     where: whereClause,
     include: {
-      author: {
-        select: { fullName: true, affiliation: true }
-      },
+      author: true,
       issue: {
-        select: { number: true, year: true, volume: { select: { number: true } } }
-      },
-      files: {
-        where: { type: "MANUSCRIPT", fileStage: "GALLEY" },
-        take: 1
+        include: {
+          volume: true
+        }
       }
     },
     orderBy: {
@@ -60,5 +176,20 @@ export async function searchSubmissions(journalId: string, filters: SearchFilter
     }
   });
 
-  return results;
+  return submissions;
+}
+
+export async function getAllAvailableSubjects() {
+  const [categories, articles] = await Promise.all([
+    prisma.category.findMany({ select: { name: true }, distinct: ['name'] }),
+    prisma.submission.findMany({ select: { subjects: true } })
+  ]);
+
+  const allSubjects = new Set<string>();
+  categories.forEach(c => allSubjects.add(c.name));
+  articles.forEach(a => {
+    a.subjects?.forEach(s => allSubjects.add(s));
+  });
+
+  return Array.from(allSubjects).sort();
 }

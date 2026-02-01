@@ -34,15 +34,15 @@ export default function AiInsightsPanel({ submissionId }: AiInsightsPanelProps) 
     <div className="ojs-box bg-white overflow-hidden">
       <div className="ojs-box-header flex items-center justify-between">
         <div className="flex items-center gap-2">
-            <Sparkles className="w-3.5 h-3.5 text-[#007ab2]" />
+            <Sparkles className="w-3.5 h-3.5 text-[var(--ojs-primary)]" />
             <span>AI ASSISTANT</span>
         </div>
       </div>
 
-      <div className="p-4 bg-slate-50 border-b border-slate-200">
+      <div className="p-4 bg-white">
         {loading ? (
             <div className="flex items-center gap-3 py-1">
-                <Loader2 className="w-3.5 h-3.5 text-[#007ab2] animate-spin" />
+                <Loader2 className="w-3.5 h-3.5 text-[var(--ojs-primary)] animate-spin" />
                 <span className="text-[10px] text-slate-500 font-black uppercase">Scanning Manuscript...</span>
             </div>
         ) : data ? (
@@ -55,7 +55,7 @@ export default function AiInsightsPanel({ submissionId }: AiInsightsPanelProps) 
                     <TrendingUp className="w-4 h-4 text-emerald-600" />
                 </div>
 
-                <div className="bg-white border border-slate-200 p-3 italic text-xs text-slate-600 leading-relaxed border-l-2 border-l-[#007ab2]">
+                <div className="bg-slate-50 border border-slate-200 p-3 italic text-xs text-slate-600 leading-relaxed border-l-2 border-l-[var(--ojs-primary)] rounded-r-md">
                     &quot;{data.assessment}&quot;
                 </div>
 

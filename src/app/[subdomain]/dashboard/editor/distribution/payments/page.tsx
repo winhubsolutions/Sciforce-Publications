@@ -1,7 +1,6 @@
 import { getJournalBySubdomain } from "@/lib/journal";
 import { notFound } from "next/navigation";
 import PaymentManager from "@/components/settings/PaymentManager";
-import { getUser } from "@/lib/auth"; // Assuming auth helper exists, or mock
 
 export default async function PaymentsPage({ params }: { params: Promise<{ subdomain: string }> }) {
   const { subdomain } = await params;

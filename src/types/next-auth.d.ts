@@ -1,36 +1,32 @@
-import { DefaultSession } from "next-auth";
+import "next-auth";
+import "next-auth/jwt";
 
 declare module "next-auth" {
-  interface Session {
-    user: {
-      id: string;
-      roles?: Array<{
-        role: string;
-        journalId: string;
-        journalName: string;
-      }>;
-    } & DefaultSession["user"];
-  }
-
   interface User {
     id: string;
-    email: string;
-    name: string;
-    roles?: Array<{
+    isSiteAdmin?: boolean;
+    requires2FA?: boolean;
+    roles?: {
       role: string;
       journalId: string;
       journalName: string;
-    }>;
+    }[];
+  }
+
+  interface Session {
+    user: User;
   }
 }
 
 declare module "next-auth/jwt" {
   interface JWT {
     id: string;
-    roles?: Array<{
+    isSiteAdmin?: boolean;
+    requires2FA?: boolean;
+    roles?: {
       role: string;
       journalId: string;
       journalName: string;
-    }>;
+    }[];
   }
 }

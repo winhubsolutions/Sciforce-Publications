@@ -39,7 +39,7 @@ export default async function ReviewPage({
 
   if (assignment.status !== 'ACCEPTED' && assignment.status !== 'COMPLETED') {
      // If pending, must accept/decline first
-      redirect(`/${subdomain}/dashboard/reviewer`);
+      redirect(`/dashboard/reviewer`);
   }
 
   return (

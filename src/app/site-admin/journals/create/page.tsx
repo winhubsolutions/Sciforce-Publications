@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, Save, Loader2 } from "lucide-react";
-// import { createJournal } from '@/actions/site-admin-actions'; // We'll mock for now or assume existing action structure
+import { createJournal } from '@/app/actions/site-admin-actions';
 
 export default function CreateJournalPage() {
   const router = useRouter();
@@ -13,10 +13,35 @@ export default function CreateJournalPage() {
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setIsSubmitting(true);
-    // Mock delay - integrate real server action later
-    await new Promise(r => setTimeout(r, 1000));
-    alert("This is a UI prototype. Journal creation logic requires dynamic subdomain setup.");
-    setIsSubmitting(false);
+    
+    const formData = new FormData(e.currentTarget);
+    const data = {
+        name: formData.get('name') as string,
+        subdomain: formData.get('subdomain') as string,
+        initials: formData.get('initials') as string,
+        description: formData.get('description') as string,
+    };
+    
+    // Basic client-side validation for subdomain
+    if (!/^[a-z0-9-]+$/.test(data.subdomain)) {
+        alert("Subdomain must contain only lowercase letters, numbers, and hyphens.");
+        setIsSubmitting(false);
+        return;
+    }
+
+    try {
+        const result = await createJournal(data);
+        if (result.success) {
+            router.push('/site-admin/journals');
+            router.refresh();
+        } else {
+            alert(result.error);
+        }
+    } catch {
+        alert("An unexpected error occurred.");
+    } finally {
+        setIsSubmitting(false);
+    }
   };
 
   return (

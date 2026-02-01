@@ -2,6 +2,7 @@
 
 import prisma from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import { SubmissionStage } from "@prisma/client";
 
 export async function getPotentialReviewers(journalId: string) {
   const reviewers = await prisma.user.findMany({
@@ -24,14 +25,32 @@ export async function getPotentialReviewers(journalId: string) {
   return reviewers;
 }
 
-export async function assignReviewer(submissionId: string, reviewerId: string, method: string = "DOUBLE_BLIND") {
+export async function assignReviewer(submissionId: string, reviewerId: string, method: string = "DOUBLE_BLIND", stageId: SubmissionStage = SubmissionStage.REVIEW, round: number = 1) {
+  // 1. Ensure ReviewRound exists
+  const reviewRound = await prisma.reviewRound.upsert({
+    where: {
+      submissionId_stageId_round: {
+        submissionId,
+        stageId,
+        round
+      }
+    },
+    update: {},
+    create: {
+      submissionId,
+      stageId,
+      round
+    }
+  });
+
   await prisma.reviewAssignment.create({
     data: {
       submissionId,
       reviewerId,
+      reviewRoundId: reviewRound.id,
       status: "PENDING",
-      // @ts-expect-error - Stale Prisma types
-      reviewMethod: method,
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      reviewMethod: method as any,
       dateAssigned: new Date()
     }
   });
@@ -41,7 +60,7 @@ export async function assignReviewer(submissionId: string, reviewerId: string, m
     data: {
       submissionId,
       action: "REVIEWER_ASSIGNED",
-      details: `Reviewer assigned for round 1. Method: ${method}`
+      details: `Reviewer assigned for round ${round}. Method: ${method}`
       // userId usually from session, omitting for mvp
     }
   });
@@ -54,7 +73,7 @@ export async function respondToReview(assignmentId: string, response: "ACCEPTED"
     where: { id: assignmentId },
     data: {
       status: response,
-      // @ts-expect-error - Stale Prisma types
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       dateResponse: new Date()
     }
   });
@@ -72,8 +91,8 @@ export async function submitReview(assignmentId: string, data: {
     data: {
       dateCompleted: new Date(),
       status: "COMPLETED",
-      // @ts-expect-error - Enum mismatch
-      recommendation: data.recommendation,
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      recommendation: data.recommendation as any,
       commentsForAuthor: data.commentsForAuthor,
       commentsForEditor: data.commentsForEditor
     }

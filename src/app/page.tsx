@@ -1,4 +1,4 @@
-import { getCurrentJournal } from "@/lib/journal";
+import { getCurrentJournal, JournalWithMenus } from "@/lib/journal";
 import { getAllJournals } from "@/app/actions/site-admin-actions";
 import prisma from "@/lib/prisma";
 import Link from "next/link";
@@ -8,9 +8,11 @@ import { getSiteSettings } from "@/app/actions/site-settings-actions";
 import PublicNavbar from "@/components/public-site/PublicNavbar";
 import PublicHero from "@/components/public-site/PublicHero";
 import PublicFooter from "@/components/public-site/PublicFooter";
-import JournalCard from "@/components/public-site/JournalCard";
+// JournalSearch removed
+
 import { getCurrentUser } from "@/lib/auth";
-import { Journal, Issue, Announcement, Submission, User, Volume } from "@prisma/client";
+import { Issue, Announcement, Submission, User, Volume } from "@prisma/client";
+import { getNavigationMenu } from "@/lib/navigation-utils";
 
 export async function generateMetadata(): Promise<Metadata> {
   const journal = await getCurrentJournal();
@@ -84,7 +86,7 @@ type IssueWithArticles = Issue & {
   volume: Volume | null;
 };
 
-async function JournalHomePage({ journal }: { journal: Journal }) {
+async function JournalHomePage({ journal }: { journal: JournalWithMenus }) {
   const user = await getCurrentUser();
   
   // Fetch current issue (latest published)
@@ -111,17 +113,7 @@ async function JournalHomePage({ journal }: { journal: Journal }) {
   });
 
   // Prepare Navigation Items
-  const menuItems = (journal as any).navigationMenus?.length > 0
-    ? (journal as any).navigationMenus.map((item: any) => ({
-        label: item.label,
-        url: item.url || (item.pageId ? `/page/${item.page?.path}` : '#')
-      }))
-    : [
-        { label: "Current", url: "/" },
-        { label: "Archives", url: "/issue/archive" },
-        { label: "Announcements", url: "/announcements" },
-        { label: "About", url: "/about" },
-    ];
+  const menuItems = getNavigationMenu(journal.navigationMenus);
 
   return (
     <div className="min-h-screen bg-white font-sans text-[#333] flex flex-col">
@@ -180,7 +172,7 @@ async function JournalHomePage({ journal }: { journal: Journal }) {
                           <article key={article.id} className="py-6 first:pt-0">
                             <h4 className="text-lg font-serif font-bold mb-2 leading-tight">
                               <Link 
-                                href={`/article/${article.id}`}
+                                href={`/article/view/${article.id}`}
                                 className="hover:underline"
                                 style={{ color: '#007ab2' }}
                               >
@@ -192,13 +184,13 @@ async function JournalHomePage({ journal }: { journal: Journal }) {
                             </div>
                             <div className="flex gap-3 text-xs font-bold tracking-wide">
                               <Link 
-                                href={`/article/${article.id}`}
+                                href={`/article/view/${article.id}`}
                                 className="px-3 py-1 bg-slate-100 text-slate-600 rounded-sm hover:bg-slate-200 transition-colors"
                               >
                                 ABSTRACT
                               </Link>
                               <Link 
-                                href={`/article/${article.id}`}
+                                href={`/article/view/${article.id}`}
                                 className="px-3 py-1 bg-slate-100 text-slate-600 rounded-sm hover:bg-slate-200 transition-colors"
                               >
                                 PDF
@@ -293,11 +285,23 @@ async function JournalHomePage({ journal }: { journal: Journal }) {
 // SITE INDEX (Parent Domain UI)
 // ============================================================================
 
+// ... imports ...
+import GlobalSearch from "@/components/public-site/GlobalSearch";
+import { getPlatformStats } from "@/app/actions/stats-actions";
+// ...
+
+// ...
+
+// ============================================================================
+// SITE INDEX (Parent Domain UI)
+// ============================================================================
+
 async function SiteIndexPage() {
-  const [journals, settings, user] = await Promise.all([
+  const [journals, settings, user, stats] = await Promise.all([
      getAllJournals(),
      getSiteSettings(),
-     getCurrentUser()
+     getCurrentUser(),
+     getPlatformStats()
   ]);
 
   return (
@@ -307,7 +311,7 @@ async function SiteIndexPage() {
         primaryColor={settings.primaryColor}
         menuItems={settings.navigationItems} 
         user={user}
-        dashboardUrl="/site-admin"
+        dashboardUrl={user?.isSiteAdmin ? "/site-admin" : "/dashboard"}
       />
 
       <PublicHero 
@@ -319,43 +323,12 @@ async function SiteIndexPage() {
 
       {/* Main Content Area */}
       <main id="journals" className="max-w-7xl mx-auto px-6 py-16 flex-1 w-full">
-        
-        <div className="flex flex-col md:flex-row md:items-end justify-between mb-12 border-b border-slate-200 pb-4 gap-4">
-           <div>
-              <h2 className="text-2xl font-serif font-bold text-slate-800 mb-2">Hosted Journals</h2>
-              <p className="text-slate-500 text-sm">Explore our collection of {journals.length} active publications</p>
-           </div>
-           
-           <div className="relative w-full md:w-64">
-              <input 
-                type="text" 
-                placeholder="Search journals..." 
-                className="w-full pl-3 pr-4 py-2 bg-white border border-slate-300 rounded-sm text-sm outline-none focus:border-blue-500"
-                style={{ borderColor: 'var(--border-color)', outlineColor: settings.primaryColor }}
-              />
-           </div>
-        </div>
-
-        {journals.length === 0 ? (
-          <div className="bg-white p-12 text-center rounded-sm border border-slate-200 shadow-sm">
-             <div className="w-16 h-16 bg-slate-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                <span className="text-2xl text-slate-400">?</span>
-             </div>
-             <h3 className="text-lg font-bold text-slate-800 mb-2">No Journals Found</h3>
-             <p className="text-slate-500 mb-6">The registry is currently being updated. Please check back later.</p>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 gap-6">
-            {journals.map((journal) => (
-              <JournalCard 
-                key={journal.id} 
-                journal={journal} 
-                primaryColor={settings.primaryColor}
-                rootDomain={process.env.NEXT_PUBLIC_ROOT_DOMAIN}
-              />
-            ))}
-          </div>
-        )}
+        <GlobalSearch 
+          journals={journals} 
+          primaryColor={settings.primaryColor}
+          rootDomain={process.env.NEXT_PUBLIC_ROOT_DOMAIN || 'localhost:3000'}
+          stats={stats}
+        />
       </main>
       
       <PublicFooter 

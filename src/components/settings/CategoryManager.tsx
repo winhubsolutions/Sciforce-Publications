@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { getCategories, createCategory, updateCategory, deleteCategory } from "@/app/actions/category-actions";
+import { getCategories, createCategory, updateCategory, deleteCategory, getCategoryEditors } from "@/app/actions/category-actions";
 import { Plus, Edit2, Trash2, X, Globe, Bold, Italic as ItalicIcon, Link as LinkIcon, Image as ImageIcon, Search } from "lucide-react";
 
 interface Category {
@@ -13,11 +13,20 @@ interface Category {
   image: string | null;
   sortBy: string;
   parent?: { name: string };
+  assignedEditors?: { user: { id: string; fullName: string; email: string } }[];
   _count: { submissions: number };
+}
+
+interface Editor {
+  id: string;
+  fullName: string;
+  email: string;
+  roles: { role: string }[];
 }
 
 export default function CategoryManager({ journalId }: { journalId: string }) {
   const [categories, setCategories] = useState<Category[]>([]);
+  const [editors, setEditors] = useState<Editor[]>([]);
   const [loading, setLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editId, setEditId] = useState<string | null>(null);
@@ -29,14 +38,19 @@ export default function CategoryManager({ journalId }: { journalId: string }) {
     parentId: "",
     description: "",
     image: "",
-    sortBy: "TITLE_ASC" 
+    sortBy: "TITLE_ASC",
+    selectedEditors: [] as string[]
   });
 
   const loadCategories = async () => {
     setLoading(true);
     try {
-      const data = await getCategories(journalId);
-      setCategories(data as any);
+      const [categoriesData, editorsData] = await Promise.all([
+        getCategories(journalId),
+        getCategoryEditors(journalId)
+      ]);
+      setCategories(categoriesData as any);
+      setEditors(editorsData as any);
     } catch (e) {
       console.error(e);
     } finally {
@@ -51,13 +65,15 @@ export default function CategoryManager({ journalId }: { journalId: string }) {
   const openModal = (cat?: Category) => {
     if (cat) {
       setEditId(cat.id);
+      const assignedEditorIds = cat.assignedEditors?.map(ae => ae.user.id) || [];
       setFormData({
         name: cat.name,
         path: cat.path,
         parentId: cat.parentId || "",
         description: cat.description || "",
         image: cat.image || "",
-        sortBy: cat.sortBy
+        sortBy: cat.sortBy,
+        selectedEditors: assignedEditorIds
       });
     } else {
       setEditId(null);
@@ -67,7 +83,8 @@ export default function CategoryManager({ journalId }: { journalId: string }) {
         parentId: "",
         description: "",
         image: "",
-        sortBy: "TITLE_ASC"
+        sortBy: "TITLE_ASC",
+        selectedEditors: []
       });
     }
     setIsModalOpen(true);
@@ -75,10 +92,20 @@ export default function CategoryManager({ journalId }: { journalId: string }) {
 
   const handleSave = async () => {
     try {
+      const dataToSave = {
+        name: formData.name,
+        path: formData.path,
+        parentId: formData.parentId || undefined,
+        description: formData.description,
+        image: formData.image,
+        sortBy: formData.sortBy,
+        editorIds: formData.selectedEditors
+      };
+      
       if (editId) {
-        await updateCategory(editId, formData);
+        await updateCategory(editId, dataToSave);
       } else {
-        await createCategory(journalId, formData);
+        await createCategory(journalId, dataToSave);
       }
       setIsModalOpen(false);
       loadCategories();
@@ -248,15 +275,35 @@ export default function CategoryManager({ journalId }: { journalId: string }) {
                              </div>
                         </div>
 
-                        {/* Editorial Assignments Stub - Visual Only as requested by 'Check Fields' */}
+                        {/* Editorial Assignments */}
                         <div className="space-y-2 pt-4 border-t border-slate-100">
                              <h4 className="text-sm font-bold text-slate-800">Editorial Assignments</h4>
                              <p className="text-xs text-slate-500">Select the editorial users who should be assigned automatically to all new submissions to this category.</p>
                              <div className="h-32 overflow-y-auto border border-slate-200 rounded-sm p-2 space-y-1 bg-slate-50">
-                                 {[1,2,3,4,5].map(i => (
-                                     <label key={i} className="flex items-center gap-2 hover:bg-slate-100 p-1 rounded cursor-pointer">
-                                         <input type="checkbox" className="rounded border-slate-300 text-[#007ab2] focus:ring-[#007ab2]" />
-                                         <span className="text-xs text-slate-600">Assign Editor {i} as Section editor</span>
+                                 {editors.length === 0 && (
+                                     <p className="text-xs text-slate-400 italic p-2">No editors available</p>
+                                 )}
+                                 {editors.map(editor => (
+                                     <label key={editor.id} className="flex items-center gap-2 hover:bg-slate-100 p-1 rounded cursor-pointer">
+                                         <input 
+                                             type="checkbox" 
+                                             className="rounded border-slate-300 text-[#007ab2] focus:ring-[#007ab2]"
+                                             checked={formData.selectedEditors.includes(editor.id)}
+                                             onChange={(e) => {
+                                                 if (e.target.checked) {
+                                                     setFormData({
+                                                         ...formData,
+                                                         selectedEditors: [...formData.selectedEditors, editor.id]
+                                                     });
+                                                 } else {
+                                                     setFormData({
+                                                         ...formData,
+                                                         selectedEditors: formData.selectedEditors.filter(id => id !== editor.id)
+                                                     });
+                                                 }
+                                             }}
+                                         />
+                                         <span className="text-xs text-slate-600">{editor.fullName} ({editor.roles[0]?.role})</span>
                                      </label>
                                  ))}
                              </div>

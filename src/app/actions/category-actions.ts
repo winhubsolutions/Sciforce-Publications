@@ -9,6 +9,17 @@ export async function getCategories(journalId: string) {
     orderBy: { sortOrder: 'asc' },
     include: {
       parent: true,
+      assignedEditors: {
+        include: {
+          user: {
+            select: {
+              id: true,
+              fullName: true,
+              email: true
+            }
+          }
+        }
+      },
       _count: {
         select: {
           children: true,
@@ -26,9 +37,10 @@ export async function createCategory(journalId: string, data: {
   parentId?: string,
   description?: string,
   image?: string,
-  sortBy?: string 
+  sortBy?: string,
+  editorIds?: string[]
 }) {
-  await prisma.category.create({
+  const category = await prisma.category.create({
     data: {
       journalId,
       name: data.name,
@@ -40,6 +52,16 @@ export async function createCategory(journalId: string, data: {
     }
   });
 
+  // Create editor assignments
+  if (data.editorIds && data.editorIds.length > 0) {
+    await prisma.categoryEditor.createMany({
+      data: data.editorIds.map(userId => ({
+        categoryId: category.id,
+        userId
+      }))
+    });
+  }
+
   revalidatePath(`/dashboard/editor/settings`);
 }
 
@@ -49,7 +71,8 @@ export async function updateCategory(id: string, data: {
   parentId?: string,
   description?: string,
   image?: string,
-  sortBy?: string
+  sortBy?: string,
+  editorIds?: string[]
 }) {
   await prisma.category.update({
     where: { id },
@@ -62,6 +85,24 @@ export async function updateCategory(id: string, data: {
       sortBy: data.sortBy
     }
   });
+
+  // Update editor assignments
+  if (data.editorIds !== undefined) {
+    // Delete existing assignments
+    await prisma.categoryEditor.deleteMany({
+      where: { categoryId: id }
+    });
+    
+    // Create new assignments
+    if (data.editorIds.length > 0) {
+      await prisma.categoryEditor.createMany({
+        data: data.editorIds.map(userId => ({
+          categoryId: id,
+          userId
+        }))
+      });
+    }
+  }
 
   revalidatePath(`/dashboard/editor/settings`);
 }
@@ -84,4 +125,30 @@ export async function deleteCategory(id: string) {
   });
 
   revalidatePath(`/dashboard/editor/settings`);
+}
+
+export async function getCategoryEditors(journalId: string) {
+  const users = await prisma.user.findMany({
+    where: {
+      roles: {
+        some: {
+          journalId,
+          role: {
+            in: ['EDITOR', 'JOURNAL_MANAGER']
+          }
+        }
+      }
+    },
+    select: {
+      id: true,
+      fullName: true,
+      email: true,
+      roles: {
+        where: { journalId },
+        select: { role: true }
+      }
+    },
+    orderBy: { fullName: 'asc' }
+  });
+  return users;
 }

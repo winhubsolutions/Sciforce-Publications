@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { assignUserRole, removeUserRole, searchUsers } from "@/app/actions/role-actions";
-import { UserPlus, Search, Mail, Shield, Loader2 } from "lucide-react";
+import { assignUserRole, removeUserRole, searchUsers, inviteUser } from "@/app/actions/role-actions";
+import { UserPlus, Search, Mail, Shield, Loader2, ChevronRight, ChevronDown, Check, X } from "lucide-react";
 import { Role } from "@prisma/client";
 
 export interface UserWithJournalRoles {
@@ -17,23 +17,59 @@ interface UsersManagerProps {
   initialUsers: UserWithJournalRoles[];
 }
 
+const ALL_ROLES: Role[] = ["EDITOR", "REVIEWER", "AUTHOR", "JOURNAL_MANAGER", "COPYEDITOR", "LAYOUT_EDITOR", "PROOFREADER"];
+
+const formatRole = (role: string) => role.replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, l => l.toUpperCase());
+
 export default function UsersManager({ journalId, initialUsers }: UsersManagerProps) {
   const [userList] = useState(initialUsers);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [searchResults, setSearchResults] = useState<{ id: string, fullName: string, email: string }[]>([]);
-  const [isSearching, setIsSearching] = useState(false);
+  
+  // Search/Filter State
+  const [filterQuery, setFilterQuery] = useState("");
+  const [showFilter, setShowFilter] = useState(false);
+  
+  // Add User Panel State
+  const [showAddUser, setShowAddUser] = useState(false);
+  
+  // Enrollment Search State
+  const [enrollQuery, setEnrollQuery] = useState("");
+  const [enrollResults, setEnrollResults] = useState<{ id: string, fullName: string, email: string }[]>([]);
+  const [isEnrollSearching, setIsEnrollSearching] = useState(false);
+
+  // Invite State
+  const [inviteEmail, setInviteEmail] = useState("");
+  const [inviteName, setInviteName] = useState("");
+  const [inviteRoles, setInviteRoles] = useState<Role[]>(["AUTHOR"]);
+
   const [loadingAction, setLoadingAction] = useState<string | null>(null);
 
-  const handleSearch = async (val: string) => {
-    setSearchQuery(val);
+  // Computed
+  const filteredUsers = userList.filter(u => 
+    u.fullName.toLowerCase().includes(filterQuery.toLowerCase()) || 
+    u.email.toLowerCase().includes(filterQuery.toLowerCase())
+  );
+
+  const handleEnrollSearch = async (val: string) => {
+    setEnrollQuery(val);
     if (val.length < 2) {
-      setSearchResults([]);
+      setEnrollResults([]);
       return;
     }
-    setIsSearching(true);
+    setIsEnrollSearching(true);
     const results = await searchUsers(val);
-    setSearchResults(results);
-    setIsSearching(false);
+    setEnrollResults(results);
+    setIsEnrollSearching(false);
+  };
+
+  const handleInvite = async () => {
+    setLoadingAction('invite');
+    const res = await inviteUser(journalId, inviteEmail, inviteName, inviteRoles);
+    if (res.success) {
+        window.location.reload(); 
+    } else {
+        alert(res.error || "Failed to invite user");
+    }
+    setLoadingAction(null);
   };
 
   const toggleRole = async (userId: string, role: Role, currentHasRole: boolean) => {
@@ -53,136 +89,275 @@ export default function UsersManager({ journalId, initialUsers }: UsersManagerPr
     setLoadingAction(null);
   };
 
-  const allRoles: Role[] = ["EDITOR", "REVIEWER", "AUTHOR"];
-
   return (
     <div className="space-y-6">
-      <div className="ojs-box bg-white overflow-hidden">
-        <div className="ojs-box-header flex justify-between items-center">
-            <span>ENROLLED USERS</span>
-            <div className="flex items-center gap-2 text-[#007ab2]">
-               <UsersIcon className="w-3.5 h-3.5" />
-               <span className="text-[10px] font-black">{userList.length} TOTAL</span>
+      
+      {/* Action Toolbar */}
+      <div className="bg-white border border-slate-200 shadow-sm rounded-sm">
+         <div className="px-4 py-3 border-b border-slate-200 flex justify-between items-center bg-[#f5f8fa]">
+            <h2 className="text-sm font-bold text-slate-800">Current Users</h2>
+            <div className="flex gap-2">
+               <button 
+                  onClick={() => setShowFilter(!showFilter)}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold uppercase tracking-wide transition-colors border rounded-sm ${showFilter ? 'bg-slate-200 text-slate-800 border-slate-300' : 'bg-white text-[#007ab2] border-[#007ab2] hover:bg-[#007ab2] hover:text-white'}`}
+               >
+                  <Search className="w-3.5 h-3.5" /> Search
+               </button>
+               <button 
+                  onClick={() => setShowAddUser(!showAddUser)}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold uppercase tracking-wide transition-colors border rounded-sm ${showAddUser ? 'bg-slate-200 text-slate-800 border-slate-300' : 'bg-[#007ab2] text-white border-[#007ab2] hover:bg-[#006a9b]'}`}
+               >
+                  <UserPlus className="w-3.5 h-3.5" /> Add User
+               </button>
             </div>
-        </div>
-        
-        <div className="divide-y divide-slate-100">
-            {userList.map(user => (
-                <div key={user.id} className="p-4 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:bg-slate-50 transition-all border-l-2 border-l-transparent hover:border-l-[#007ab2]">
-                    <div className="flex items-center gap-4">
-                        <div className="w-9 h-9 bg-white border border-slate-200 flex items-center justify-center text-slate-400 font-black text-xs uppercase">
-                            {user.fullName.charAt(0)}
-                        </div>
-                        <div>
-                            <div className="text-xs font-black text-slate-800 uppercase tracking-tight">{user.fullName}</div>
-                            <div className="text-[10px] text-[#007ab2] font-bold flex items-center gap-1">
-                                <Mail className="w-2.5 h-2.5" /> {user.email}
-                            </div>
-                        </div>
-                    </div>
+         </div>
 
-                    <div className="flex flex-wrap gap-2">
-                        {allRoles.map(role => {
-                            const hasRole = user.roles.some(r => r.role === role);
-                            const isLoading = loadingAction === `${user.id}-${role}`;
-                            return (
-                                <button
-                                    key={role}
-                                    onClick={() => toggleRole(user.id, role, hasRole)}
-                                    disabled={!!loadingAction}
-                                    className={`text-[9px] font-black uppercase tracking-widest px-2.5 py-1.5 border transition-all flex items-center gap-1.5 ${
-                                        hasRole 
-                                            ? "bg-[#007ab2] text-white border-[#007ab2] shadow-sm shadow-[#007ab2]/20" 
-                                            : "bg-white text-slate-400 border-slate-200 hover:text-slate-600 hover:border-slate-300"
-                                    }`}
-                                >
-                                    {isLoading ? (
-                                        <Loader2 className="w-2.5 h-2.5 animate-spin" />
-                                    ) : hasRole ? (
-                                        <Shield className="w-2.5 h-2.5" />
-                                    ) : (
-                                        <UserPlus className="w-2.5 h-2.5 opacity-30" />
-                                    )}
-                                    {role}
-                                </button>
-                            );
-                        })}
-                    </div>
-                </div>
-            ))}
-        </div>
-      </div>
-
-      {/* Industrial Enrollment UI */}
-      <div className="ojs-box bg-white overflow-hidden shadow-sm">
-        <div className="ojs-box-header bg-slate-50 flex items-center gap-2">
-            <Search className="w-3.5 h-3.5 text-[#007ab2]" />
-            <span>ENROLLMENT SEARCH</span>
-        </div>
-        <div className="p-6 bg-slate-50/30">
-            <div className="relative mb-6">
-                <input 
-                    type="text"
-                    placeholder="FIND USER BY NAME OR EMAIL..."
-                    className="ojs-input pl-10 h-11 text-[10px] font-black uppercase tracking-widest"
-                    value={searchQuery}
-                    onChange={e => handleSearch(e.target.value)}
-                />
-                <Search className="absolute left-3 top-3.5 w-4 h-4 text-slate-300" />
-                {isSearching && <Loader2 className="absolute right-3 top-3.5 w-4 h-4 text-[#007ab2] animate-spin" />}
+         {/* Filter Bar */}
+         {showFilter && (
+            <div className="p-4 border-b border-slate-200 bg-slate-50 animate-in slide-in-from-top-2 duration-200">
+               <input 
+                  autoFocus
+                  placeholder="Filter users..."
+                  className="ojs-input w-full max-w-md"
+                  value={filterQuery}
+                  onChange={e => setFilterQuery(e.target.value)}
+               />
             </div>
+         )}
 
-            {searchResults.length > 0 && (
-                <div className="ojs-box bg-white divide-y divide-slate-100">
-                    {searchResults.map(user => {
-                        const isAlreadyEnrolled = userList.some(u => u.id === user.id);
-                        if (isAlreadyEnrolled) return null; 
-                        return (
-                            <div key={user.id} className="p-4 flex items-center justify-between hover:bg-slate-50">
-                                <div>
-                                    <div className="text-[11px] font-black text-slate-800 uppercase">{user.fullName}</div>
-                                    <div className="text-[10px] font-bold text-[#007ab2]">{user.email}</div>
-                                </div>
-                                <div className="flex gap-2">
-                                    <button 
-                                        onClick={() => toggleRole(user.id, "AUTHOR", false)}
-                                        className="ojs-btn ojs-btn-secondary px-3 py-1 text-[9px]"
-                                    >
-                                        Enroll AUTHOR
-                                    </button>
-                                    <button 
-                                        onClick={() => toggleRole(user.id, "REVIEWER", false)}
-                                        className="ojs-btn ojs-btn-primary px-3 py-1 text-[9px]"
-                                    >
-                                        Enroll REVIEWER
-                                    </button>
-                                </div>
-                            </div>
-                        );
-                    })}
-                </div>
-            )}
+         {/* Add User Panel */}
+         {showAddUser && (
+            <div className="p-6 border-b border-slate-200 bg-slate-50 animate-in slide-in-from-top-2 duration-200">
+               <h3 className="text-xs font-black text-slate-500 uppercase tracking-widest mb-4">Enroll Existing User</h3>
+               <div className="relative max-w-xl mb-6">
+                  <input 
+                     placeholder="Search by name or email..."
+                     className="ojs-input pl-9"
+                     value={enrollQuery}
+                     onChange={e => handleEnrollSearch(e.target.value)}
+                  />
+                  <Search className="absolute left-3 top-2.5 w-4 h-4 text-slate-400" />
+                  {isEnrollSearching && <Loader2 className="absolute right-3 top-2.5 w-4 h-4 animate-spin text-[#007ab2]" />}
+               </div>
 
-            {searchQuery.length >= 2 && searchResults.length === 0 && !isSearching && (
-                <div className="text-center py-10 text-slate-400 text-[11px] font-black uppercase tracking-widest italic border-2 border-dashed border-slate-100">
-                    User directory synchronized. No matching records found.
-                </div>
-            )}
-        </div>
+               {/* Enrollment Results */}
+               {enrollResults.length > 0 && (
+                   <div className="bg-white border border-slate-200 rounded divide-y divide-slate-100 mb-6 max-h-48 overflow-y-auto">
+                      {enrollResults.map(u => {
+                          const existing = userList.find(ex => ex.id === u.id);
+                          const userRoles = existing ? existing.roles : [];
+                          return (
+                              <div key={u.id} className="p-3 flex items-center justify-between hover:bg-slate-50">
+                                  <div>
+                                      <div className="font-bold text-xs text-slate-700">{u.fullName}</div>
+                                      <div className="text-[10px] text-slate-500">{u.email}</div>
+                                  </div>
+                                  <div className="flex gap-1">
+                                      {ALL_ROLES.map(role => {
+                                          const hasRole = userRoles.some(r => r.role === role);
+                                          return (
+                                              <button
+                                                  key={role}
+                                                  onClick={() => toggleRole(u.id, role, hasRole)}
+                                                  disabled={!!loadingAction}
+                                                  className={`text-[9px] px-2 py-0.5 rounded border transition-colors ${
+                                                      hasRole ? 'bg-[#007ab2] text-white border-[#007ab2]' : 'bg-white text-slate-400 border-slate-200 hover:border-[#007ab2]'
+                                                  }`}
+                                              >
+                                                  {role.replace('_', ' ').substring(0, 3)}
+                                              </button>
+                                          )
+                                      })}
+                                  </div>
+                              </div>
+                          )
+                      })}
+                   </div>
+               )}
+
+               <div className="border-t border-slate-200 my-6"></div>
+
+               <h3 className="text-xs font-black text-slate-500 uppercase tracking-widest mb-4">Create & Invite New User</h3>
+               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 max-w-4xl">
+                   <div>
+                       <label className="text-[10px] font-bold text-slate-500 uppercase mb-1 block">Full Name</label>
+                       <input className="ojs-input" value={inviteName} onChange={e => setInviteName(e.target.value)} />
+                   </div>
+                   <div>
+                       <label className="text-[10px] font-bold text-slate-500 uppercase mb-1 block">Email</label>
+                       <input className="ojs-input" type="email" value={inviteEmail} onChange={e => setInviteEmail(e.target.value)} />
+                   </div>
+               </div>
+               <div className="mt-4">
+                   <label className="text-[10px] font-bold text-slate-500 uppercase mb-2 block">Roles</label>
+                   <div className="flex flex-wrap gap-2">
+                       {ALL_ROLES.map(role => (
+                           <button
+                               key={role}
+                               onClick={() => setInviteRoles(prev => prev.includes(role) ? prev.filter(r => r !== role) : [...prev, role])}
+                               className={`text-[10px] font-bold px-3 py-1.5 rounded border flex items-center gap-1.5 transition-all ${
+                                   inviteRoles.includes(role) 
+                                   ? 'bg-[#007ab2] text-white border-[#007ab2] shadow-sm' 
+                                   : 'bg-white text-slate-500 border-slate-200 hover:border-[#007ab2]'
+                               }`}
+                           >
+                               {inviteRoles.includes(role) && <Check className="w-3 h-3" />}
+                               {formatRole(role)}
+                           </button>
+                       ))}
+                   </div>
+               </div>
+               <div className="mt-6 flex justify-end">
+                   <button 
+                       onClick={handleInvite}
+                       disabled={!inviteEmail || !inviteName || loadingAction === 'invite'}
+                       className="ojs-btn-primary px-6"
+                   >
+                       {loadingAction === 'invite' ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Invite User'}
+                   </button>
+               </div>
+            </div>
+         )}
+
+         {/* Users Table */}
+         <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+               <thead className="bg-[#f5f8fa] text-[11px] font-bold text-slate-600 uppercase tracking-wider border-b border-slate-200">
+                  <tr>
+                    <th className="w-10 px-4 py-3"></th>
+                    <th className="px-4 py-3">Name</th>
+                    <th className="px-4 py-3">Roles</th>
+                    <th className="px-4 py-3">Email</th>
+                  </tr>
+               </thead>
+               <tbody className="divide-y divide-slate-100 bg-white">
+                  {filteredUsers.map(user => (
+                      <UserRow 
+                        key={user.id} 
+                        user={user} 
+                        journalId={journalId}
+                        loadingAction={loadingAction}
+                        onToggleRole={toggleRole}
+                      />
+                  ))}
+                  {filteredUsers.length === 0 && (
+                      <tr>
+                          <td colSpan={4} className="px-4 py-8 text-center text-slate-400 text-xs italic">
+                              No users found.
+                          </td>
+                      </tr>
+                  )}
+               </tbody>
+            </table>
+         </div>
+         <div className="px-4 py-3 border-t border-slate-200 bg-slate-50 text-[10px] font-bold text-slate-400 uppercase tracking-widest text-right">
+             {filteredUsers.length} Users
+         </div>
       </div>
     </div>
   );
 }
 
-function UsersIcon({ className }: { className?: string }) {
-  return (
-    <svg 
-      className={className}
-      fill="none" 
-      stroke="currentColor" 
-      viewBox="0 0 24 24"
-    >
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
-    </svg>
-  );
+function UserRow({ 
+    user, 
+    journalId, 
+    loadingAction, 
+    onToggleRole 
+}: { 
+    user: UserWithJournalRoles, 
+    journalId: string, 
+    loadingAction: string | null, 
+    onToggleRole: (uid: string, r: Role, has: boolean) => void 
+}) {
+    const [expanded, setExpanded] = useState(false);
+    const rolesString = user.roles.map(r => formatRole(r.role)).join(', ');
+
+    return (
+        <>
+            <tr className={`group transition-colors border-b border-slate-50 ${expanded ? 'bg-[#f0f3f5]' : 'hover:bg-slate-50'}`}>
+                <td className="px-4 py-3 align-top">
+                    <button 
+                        onClick={() => setExpanded(!expanded)}
+                        className="p-1 rounded hover:bg-slate-200 text-slate-500 hover:text-[#007ab2] transition-colors mt-0.5"
+                    >
+                        {expanded ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
+                    </button>
+                </td>
+                <td className="px-4 py-3 align-top">
+                    <div className="font-bold text-sm text-slate-800">{user.fullName}</div>
+                    <div className="text-[10px] uppercase tracking-wide text-slate-400 font-bold mt-0.5">
+                        {/* Username placeholder or separate field */}
+                        TS-User
+                    </div>
+
+                    {expanded && (
+                         <div className="mt-3 flex flex-wrap gap-y-2 gap-x-4 text-[11px] font-bold animate-in fade-in slide-in-from-top-1 duration-200">
+                            <button className="text-[#007ab2] hover:underline hover:text-[#005a8e] flex items-center gap-1">
+                                Email
+                            </button>
+                            <button className="text-[#007ab2] hover:underline hover:text-[#005a8e]">
+                                Edit User
+                            </button>
+                            <button className="text-[#d00a6c] hover:underline hover:text-[#a00854]">
+                                Disable
+                            </button>
+                            <button className="text-[#d00a6c] hover:underline hover:text-[#a00854]">
+                                Remove
+                            </button>
+                            <span className="text-slate-300">|</span>
+                            <button className="text-[#007ab2] hover:underline hover:text-[#005a8e]">
+                                Login As
+                            </button>
+                            <button className="text-[#007ab2] hover:underline hover:text-[#005a8e]">
+                                Merge User
+                            </button>
+                         </div>
+                    )}
+                </td>
+                <td className="px-4 py-3 align-top">
+                    <span className="text-xs text-slate-700 leading-relaxed block max-w-xs">
+                        {rolesString || <span className="text-slate-400 italic">No roles</span>}
+                    </span>
+                    
+                    {expanded && (
+                        <div className="mt-4 bg-white border border-slate-200 rounded p-3 shadow-sm animate-in fade-in zoom-in-95 duration-200">
+                             <h4 className="text-[9px] font-black text-slate-400 uppercase tracking-widest mb-2">
+                                Modify Roles
+                             </h4>
+                             <div className="grid grid-cols-2 gap-2">
+                                {ALL_ROLES.map(role => {
+                                    const hasRole = user.roles.some(r => r.role === role);
+                                    const isLoading = loadingAction === `${user.id}-${role}`;
+                                    
+                                    return (
+                                        <button
+                                            key={role}
+                                            onClick={() => onToggleRole(user.id, role, hasRole)}
+                                            disabled={!!loadingAction}
+                                            className={`
+                                                flex items-center gap-2 px-2 py-1.5 rounded border text-[10px] font-bold transition-all text-left
+                                                ${hasRole 
+                                                    ? 'bg-[#007ab2] text-white border-[#007ab2]' 
+                                                    : 'bg-slate-50 text-slate-500 border-slate-200 hover:border-slate-300 hover:bg-white'
+                                                }
+                                                ${isLoading ? 'opacity-70 cursor-wait' : ''}
+                                            `}
+                                        >
+                                            {isLoading ? <Loader2 className="w-2.5 h-2.5 animate-spin" /> : (hasRole && <Check className="w-2.5 h-2.5" />)}
+                                            <span className={!hasRole && !isLoading ? 'pl-4.5' : ''}>
+                                                 {formatRole(role)}
+                                            </span>
+                                        </button>
+                                    );
+                                })}
+                             </div>
+                        </div>
+                    )}
+                </td>
+                <td className="px-4 py-3 align-top text-xs text-slate-600 font-mono">
+                    {user.email}
+                </td>
+            </tr>
+        </>
+    );
 }

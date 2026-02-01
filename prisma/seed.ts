@@ -1,5 +1,5 @@
 import { PrismaClient, Role, SubmissionStatus, SubmissionStage, FileType, FileStage } from "@prisma/client";
-import bcrypt from "bcryptjs";
+import * as bcrypt from "bcryptjs";
 import * as fs from "fs";
 
 const prisma = new PrismaClient();
@@ -80,7 +80,7 @@ async function main() {
                 primaryColor: '#007ab2',
                 accentColor: '#1a2b3c',
                 borderRadius: '0.25rem'
-            } as any,
+            }
         },
         create: {
           name: "Journal of Biomedical Engineering",
@@ -95,7 +95,7 @@ async function main() {
               primaryColor: '#007ab2',
               accentColor: '#1a2b3c',
               borderRadius: '0.25rem'
-          } as any,
+          }
         },
       });
   
@@ -129,7 +129,7 @@ async function main() {
     // =========================================================
     
     // Helper to pick random from array
-    const pick = (arr: any[]) => arr[Math.floor(Math.random() * arr.length)];
+    const pick = <T>(arr: T[]): T => arr[Math.floor(Math.random() * arr.length)];
     
     const academicTitles = [
         "Analysis of", "Investigation into", "Novel Method for", "Comparative Study of", "Review of",
@@ -350,7 +350,7 @@ async function main() {
 
     log("SEEDING COMPLETE.");
 
-  } catch (e: any) {
+  } catch (e: unknown) {
     log("FATAL ERROR IN SEED:");
     log(JSON.stringify(e, null, 2));
     fs.writeFileSync("seed_fatal.json", JSON.stringify(e, null, 2));

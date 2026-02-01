@@ -3,6 +3,16 @@ import CredentialsProvider from "next-auth/providers/credentials";
 import bcrypt from "bcryptjs";
 import prisma from "@/lib/prisma";
 import { getServerSession } from "next-auth/next";
+import { User, UserJournalRole, Journal } from "@prisma/client";
+
+export type UserWithRoles = User & {
+  twoFactorEnabled: boolean;
+  twoFactorSecret: string | null;
+  twoFactorBackupCodes: string | null;
+  roles: (UserJournalRole & {
+    journal: Journal;
+  })[];
+};
 
 export const authOptions: NextAuthOptions = {
   providers: [
@@ -27,7 +37,7 @@ export const authOptions: NextAuthOptions = {
               }
             }
           }
-        });
+        }) as UserWithRoles | null;
 
         if (!user) {
           return null;
@@ -41,6 +51,16 @@ export const authOptions: NextAuthOptions = {
 
         if (!isValidPassword) {
           return null;
+        }
+
+        // Check 2FA
+        if (user.twoFactorEnabled) {
+          return {
+            id: user.id,
+            email: user.email,
+            name: user.fullName,
+            requires2FA: true,
+          };
         }
 
         // Return user object (will be stored in session)
@@ -59,21 +79,29 @@ export const authOptions: NextAuthOptions = {
     })
   ],
   callbacks: {
-    async jwt({ token, user }) {
+    async jwt({ token, user, trigger, session }) {
       // Add user data to token on sign in
       if (user) {
         token.id = user.id;
-        token.isSiteAdmin = (user as any).isSiteAdmin;
-        token.roles = (user as any).roles;
+        token.isSiteAdmin = user.isSiteAdmin;
+        token.roles = user.roles;
+        token.requires2FA = user.requires2FA;
       }
+      
+      // Handle session updates (e.g. after 2FA verification)
+      if (trigger === "update" && session?.verified2FA) {
+        token.requires2FA = false;
+      }
+      
       return token;
     },
     async session({ session, token }) {
       // Add user data to session
       if (token && session.user) {
-        (session.user as any).id = token.id;
-        (session.user as any).isSiteAdmin = token.isSiteAdmin;
-        (session.user as any).roles = token.roles;
+        session.user.id = token.id;
+        session.user.isSiteAdmin = token.isSiteAdmin;
+        session.user.roles = token.roles;
+        session.user.requires2FA = token.requires2FA;
       }
       return session;
     }
@@ -83,21 +111,21 @@ export const authOptions: NextAuthOptions = {
     error: "/login",
   },
   session: {
-    strategy: "jwt",
+    strategy: "jwt" as const,
     maxAge: 30 * 24 * 60 * 60, // 30 days
   },
   secret: process.env.NEXTAUTH_SECRET || "your-secret-key-change-in-production",
 };
 
 // Helper to get current user from session
-export async function getCurrentUser() {
+export async function getCurrentUser(): Promise<UserWithRoles | null> {
   const session = await getServerSession(authOptions);
   
   if (!session?.user) {
     return null;
   }
 
-  const userId = (session.user as any).id;
+  const userId = session.user.id;
   
   if (!userId) {
     return null;
@@ -112,7 +140,7 @@ export async function getCurrentUser() {
         }
       }
     }
-  });
+  }) as UserWithRoles | null;
 
   return user;
 }

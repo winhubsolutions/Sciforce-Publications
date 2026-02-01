@@ -1,10 +1,43 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
+import { getToken } from 'next-auth/jwt';
+
+const rateLimitMap = new Map();
 
 export async function middleware(request: NextRequest) {
+  // 1. Security Headers & Rate Limiting (Hack Prevention)
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const ip = request.headers.get("x-forwarded-for") || (request as any).ip || "127.0.0.1";
+  const limit = 100; // Requests per minute
+  const windowMs = 60 * 1000;
+  
+  if (!rateLimitMap.has(ip)) {
+    rateLimitMap.set(ip, { count: 0, lastReset: Date.now() });
+  }
+
+  const ipData = rateLimitMap.get(ip);
+  if (Date.now() - ipData.lastReset > windowMs) {
+    ipData.count = 0;
+    ipData.lastReset = Date.now();
+  }
+
+  if (ipData.count >= limit) {
+    return new NextResponse("Too Many Requests", { status: 429 });
+  }
+  
+  ipData.count += 1;
+
+  // Existing Authentication & Routing Logic
+  const token = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET });
   const url = request.nextUrl.clone();
-  const hostname = request.headers.get('host') || '';
   const pathname = url.pathname;
+
+  // Enforce 2FA
+  if (token?.requires2FA && !pathname.startsWith('/login/2fa') && !pathname.startsWith('/api/auth')) {
+    return NextResponse.redirect(new URL('/login/2fa', request.url));
+  }
+
+  const hostname = request.headers.get('host') || '';
   
   // Extract subdomain from hostname
   let subdomain: string | null = null;
@@ -29,24 +62,38 @@ export async function middleware(request: NextRequest) {
   }
 
   // 2. Perform Internal Redirection (Rewriting)
+  let response;
   if (subdomain && !pathname.startsWith('/_next') && !pathname.startsWith('/api')) {
     url.pathname = `/${subdomain}${pathname}`;
-    return NextResponse.rewrite(url, {
+    response = NextResponse.rewrite(url, {
       request: {
         headers: requestHeaders,
       },
     });
+  } else {
+    response = NextResponse.next({
+        request: {
+          headers: requestHeaders,
+        },
+      });
   }
-  
-  return NextResponse.next({
-    request: {
-      headers: requestHeaders,
-    },
-  });
+
+  // Add Security Headers
+  response.headers.set('X-DNS-Prefetch-Control', 'on');
+  response.headers.set('Strict-Transport-Security', 'max-age=63072000; includeSubDomains; preload');
+  response.headers.set('X-Frame-Options', 'SAMEORIGIN');
+  response.headers.set('X-Content-Type-Options', 'nosniff');
+  response.headers.set('Referrer-Policy', 'origin-when-cross-origin');
+
+  return response;
 }
+
+// Default export is crucial for Next.js to recognize the middleware
+export default middleware;
 
 export const config = {
   matcher: [
-    '/((?!api|_next/static|_next/image|favicon.ico).*)',
+    // We intentionally exclude 'uploads' so static files are served correctly without rewriting
+    '/((?!api|_next/static|_next/image|favicon.ico|uploads).*)',
   ],
 };

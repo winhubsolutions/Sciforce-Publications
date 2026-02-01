@@ -13,11 +13,11 @@ export default async function DistributionSettingsPage({
   if (!journal) notFound();
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-xl font-bold text-[#1a2b3c] tracking-tight">Distribution Settings</h1>
-          <p className="text-[11px] text-[#007ab2] font-black uppercase tracking-widest mt-0.5">Licensing, Indexing & Access</p>
+          <h1 className="text-3xl font-black text-[#1a2b3c] tracking-tight">Distribution Settings</h1>
+          <p className="text-[12px] text-[#007ab2] font-black uppercase tracking-[0.2em] mt-1.5 mb-2">Licensing, Indexing & Access</p>
         </div>
       </div>
 

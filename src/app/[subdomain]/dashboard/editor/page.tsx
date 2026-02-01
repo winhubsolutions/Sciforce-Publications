@@ -18,6 +18,7 @@ export default async function EditorDashboard({ params }: { params: Promise<{ su
     },
     include: {
       author: true,
+      section: true,
     },
     orderBy: {
       dateSubmitted: 'desc'
@@ -29,10 +30,11 @@ export default async function EditorDashboard({ params }: { params: Promise<{ su
     id: sub.id,
     title: sub.title,
     author: { fullName: sub.author.fullName },
-    stage: sub.status, // Using status as the stage string for OJS consistency
-    status: sub.status,
+    stage: sub.stage as string,
+    status: sub.status as string,
     dateSubmitted: sub.dateSubmitted,
-    subdomain: journal.subdomain
+    subdomain: journal.subdomain,
+    section: sub.section?.title || "Articles"
   }));
 
   return (

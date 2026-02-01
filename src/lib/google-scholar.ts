@@ -91,7 +91,7 @@ export function generateArticleScholarMetadata(
     author: { fullName: string };
     datePublished?: Date;
     doi?: string;
-    pages?: string;
+    pages?: string | null;
     issue?: {
       number: number;
       year: number;

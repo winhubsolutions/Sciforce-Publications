@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { X, Search } from "lucide-react";
+import { X } from "lucide-react";
 import { getPotentialReviewers, assignReviewer } from "@/app/actions/reviewer-actions";
 
 interface Reviewer {
@@ -17,9 +17,10 @@ interface ReviewerAssignmentModalProps {
   onClose: () => void;
   submissionId: string;
   journalId: string; // Needed to filter reviewers
+  round?: number;
 }
 
-export default function ReviewerAssignmentModal({ isOpen, onClose, submissionId, journalId }: ReviewerAssignmentModalProps) {
+export default function ReviewerAssignmentModal({ isOpen, onClose, submissionId, journalId, round = 1 }: ReviewerAssignmentModalProps) {
   const [reviewers, setReviewers] = useState<Reviewer[]>([]);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(false);
@@ -47,7 +48,7 @@ export default function ReviewerAssignmentModal({ isOpen, onClose, submissionId,
   const handleAssign = async (reviewerId: string) => {
     setAssigning(reviewerId);
     try {
-      await assignReviewer(submissionId, reviewerId, method);
+      await assignReviewer(submissionId, reviewerId, method, "REVIEW", round);
       onClose();
     } catch (error) {
       console.error("Failed to assign", error);
@@ -64,81 +65,81 @@ export default function ReviewerAssignmentModal({ isOpen, onClose, submissionId,
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-lg shadow-xl w-full max-w-2xl flex flex-col max-h-[80vh]">
-        {/* Header */}
-        <div className="p-4 border-b border-slate-200 flex justify-between items-center bg-slate-50 rounded-t-lg">
-           <h3 className="font-bold text-slate-800">Assign Reviewer</h3>
-           <button onClick={onClose} className="text-slate-400 hover:text-slate-600">
-             <X className="w-5 h-5" />
+    <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-[1px] flex items-center justify-center z-50 p-4">
+      <div className="bg-white border border-[#ddd] shadow-2xl w-full max-w-2xl flex flex-col max-h-[90vh]">
+        {/* Modal Header (OJS Style) */}
+        <div className="bg-[#f1f1f1] border-b border-[#ddd] px-6 py-3 flex justify-between items-center">
+           <h3 className="text-[12px] font-black uppercase tracking-wider text-[#333]">Assign Reviewer</h3>
+           <button onClick={onClose} className="text-[#999] hover:text-[#333] transition-colors leading-none text-xl font-bold">
+             &times;
            </button>
         </div>
 
-        {/* Search & Method */}
-        <div className="p-4 border-b border-slate-100 space-y-4">
-          <div className="relative">
-             <Search className="w-4 h-4 absolute left-3 top-3 text-slate-400" />
+        {/* Filter Bar (OJS Style) */}
+        <div className="p-6 border-b border-[#eee] bg-[#fcfcfc] space-y-6">
+          <div className="space-y-2">
+             <label className="ojs-section-label mb-0">Search Reviewers</label>
              <input 
                type="text"
                placeholder="Search by name or email..."
-               className="w-full pl-10 pr-4 py-2 border border-slate-300 rounded-sm text-sm outline-none focus:border-[#007ab2]"
+               className="ojs-input"
                value={search}
                onChange={(e) => setSearch(e.target.value)}
              />
           </div>
 
-          <div className="flex items-center gap-6">
-             <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Review Method:</span>
-             <label className="flex items-center gap-2 cursor-pointer">
-                <input type="radio" checked={method === "DOUBLE_BLIND"} onChange={() => setMethod("DOUBLE_BLIND")} className="w-3 h-3 accent-[#007ab2]" />
-                <span className="text-xs font-bold text-slate-700">Double Blind</span>
+          <div className="flex flex-wrap items-center gap-x-8 gap-y-2">
+             <span className="text-[11px] font-black text-[#777] uppercase tracking-widest">Review Method:</span>
+             <label className="flex items-center gap-2 cursor-pointer group">
+                <input type="radio" checked={method === "DOUBLE_BLIND"} onChange={() => setMethod("DOUBLE_BLIND")} className="radio-ojs" />
+                <span className="text-[13px] font-bold text-[#333] group-hover:text-[#007ab2]">Double Blind</span>
              </label>
-             <label className="flex items-center gap-2 cursor-pointer">
-                <input type="radio" checked={method === "SINGLE_BLIND"} onChange={() => setMethod("SINGLE_BLIND")} className="w-3 h-3 accent-[#007ab2]" />
-                <span className="text-xs font-bold text-slate-700">Single Blind</span>
+             <label className="flex items-center gap-2 cursor-pointer group">
+                <input type="radio" checked={method === "SINGLE_BLIND"} onChange={() => setMethod("SINGLE_BLIND")} className="radio-ojs" />
+                <span className="text-[13px] font-bold text-[#333] group-hover:text-[#007ab2]">Single Blind</span>
              </label>
-             <label className="flex items-center gap-2 cursor-pointer">
-                <input type="radio" checked={method === "OPEN"} onChange={() => setMethod("OPEN")} className="w-3 h-3 accent-[#007ab2]" />
-                <span className="text-xs font-bold text-slate-700">Open</span>
+             <label className="flex items-center gap-2 cursor-pointer group">
+                <input type="radio" checked={method === "OPEN"} onChange={() => setMethod("OPEN")} className="radio-ojs" />
+                <span className="text-[13px] font-bold text-[#333] group-hover:text-[#007ab2]">Open</span>
              </label>
           </div>
         </div>
 
-        {/* List - Plain Table */}
-        <div className="flex-1 overflow-y-auto p-0">
+        {/* List (OJS Table) */}
+        <div className="flex-1 overflow-y-auto min-h-[300px]">
           {loading ? (
-             <div className="p-8 text-center text-slate-500">Loading reviewers...</div>
+             <div className="p-12 text-center text-[#999] text-[11px] font-black uppercase tracking-widest animate-pulse">Loading potential reviewers...</div>
           ) : (
-            <table className="w-full text-left text-sm">
-               <thead className="bg-slate-50 text-slate-500 font-medium sticky top-0">
+            <table className="ojs-table">
+               <thead>
                  <tr>
-                   <th className="px-6 py-3">Name</th>
-                   <th className="px-6 py-3">Affiliation</th>
-                   <th className="px-6 py-3 text-right">Action</th>
+                   <th className="w-[50%]">Name / Email</th>
+                   <th>Affiliation</th>
+                   <th className="text-right">Action</th>
                  </tr>
                </thead>
-               <tbody className="divide-y divide-slate-100">
+               <tbody className="divide-y divide-[#eee]">
                   {filtered.length === 0 ? (
                     <tr>
-                      <td colSpan={3} className="p-8 text-center text-slate-500">
+                      <td colSpan={3} className="p-12 text-center text-[#999] text-[13px] italic">
                         No reviewers found matching &quot;{search}&quot;
                       </td>
                     </tr>
                   ) : (
                     filtered.map(reviewer => (
-                      <tr key={reviewer.id} className="hover:bg-slate-50">
-                         <td className="px-6 py-4">
-                            <div className="font-medium text-slate-900">{reviewer.fullName}</div>
-                            <div className="text-xs text-slate-500">{reviewer.email}</div>
+                      <tr key={reviewer.id} className="hover:bg-[#f8f8f8]">
+                         <td className="px-4 py-3">
+                            <div className="text-[13px] font-bold text-[#333]">{reviewer.fullName}</div>
+                            <div className="text-[11px] text-[#999] font-medium">{reviewer.email}</div>
                          </td>
-                         <td className="px-6 py-4 text-slate-600">
+                         <td className="px-4 py-3 text-[13px] text-[#555]">
                             {reviewer.affiliation || "—"}
                          </td>
-                         <td className="px-6 py-4 text-right">
+                         <td className="px-4 py-3 text-right">
                             <button
                               onClick={() => handleAssign(reviewer.id)}
                               disabled={assigning === reviewer.id}
-                              className="px-3 py-1 bg-indigo-50 text-indigo-700 rounded text-xs font-bold hover:bg-indigo-100 disabled:opacity-50"
+                              className="ojs-btn-link"
                             >
                               {assigning === reviewer.id ? "Assigning..." : "Assign"}
                             </button>
@@ -151,9 +152,9 @@ export default function ReviewerAssignmentModal({ isOpen, onClose, submissionId,
           )}
         </div>
 
-        {/* Footer */}
-        <div className="p-4 border-t border-slate-200 bg-slate-50 rounded-b-lg flex justify-end">
-           <button onClick={onClose} className="px-4 py-2 text-sm text-slate-600 font-medium hover:text-slate-800">
+        {/* Modal Footer (OJS Style) */}
+        <div className="px-6 py-4 border-t border-[#ddd] bg-[#f8f8f8] flex justify-end gap-3">
+           <button onClick={onClose} className="ojs-btn ojs-btn-secondary px-8">
               Cancel
            </button>
         </div>

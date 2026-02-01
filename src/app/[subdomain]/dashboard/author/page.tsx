@@ -65,7 +65,7 @@ export default async function AuthorDashboard({ params }: { params: Promise<{ su
         </div>
         <div>
             <Link 
-                href={`/${subdomain}/dashboard/author/submit`}
+                href={`/dashboard/author/submit`}
                 className="text-sm bg-primary-700 text-white px-3 py-1.5 rounded-sm hover:bg-primary-800"
             >
                 New Submission
@@ -114,7 +114,7 @@ export default async function AuthorDashboard({ params }: { params: Promise<{ su
                                     Author, A.
                                 </td>
                                 <td className="p-2 border-r border-gray-200 font-medium text-primary-700">
-                                    <Link href={`/${subdomain}/dashboard/author/submission/${sub.id}`} className="hover:underline">
+                                    <Link href={`/dashboard/author/submission/${sub.id}`} className="hover:underline">
                                         {sub.title}
                                     </Link>
                                     {lastActivity && (
@@ -124,19 +124,19 @@ export default async function AuthorDashboard({ params }: { params: Promise<{ su
                                     )}
                                 </td>
                                 <td className="p-2 border-r border-gray-200 text-xs">
-                                    {stageLabels[sub.stage] || sub.stage}
+                                    {stageLabels[sub.stage as string] || sub.stage}
                                 </td>
                                 <td className="p-2 border-r border-gray-200 text-xs text-gray-600">
                                      {/* Mapping OJS status display logic */}
-                                     {sub.status === "REVISIONS_REQUESTED" ? (
+                                     {(sub.status as string) === "REVISIONS_REQUIRED" ? (
                                         <span className="text-red-700 font-bold bg-red-50 px-1 rounded-sm">Revisions Req</span>
                                      ) : (
-                                        statusLabels[sub.status] || sub.status
+                                        statusLabels[sub.status as string] || sub.status
                                      )}
                                 </td>
                                 <td className="p-2 text-center">
                                     <Link 
-                                        href={`/${subdomain}/dashboard/author/submission/${sub.id}`}
+                                        href={`/dashboard/author/submission/${sub.id}`}
                                         className="text-primary-700 hover:text-primary-900 text-xs font-bold border border-primary-200 bg-primary-50 px-2 py-0.5 rounded-sm"
                                     >
                                         View

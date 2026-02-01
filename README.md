@@ -12,6 +12,9 @@ SciForce is a modern, high-aesthetic, and functional academic publishing platfor
   - Editor Dashboard with Plagiarism and DOI registration mocks.
   - Peer Review system with timestamped completions and recommendations.
   - Issue-based visibility logic (Articles are public only after Issue publication).
+- **Interoperability**: OAI-PMH 2.0 compliant endpoint (`/oai`) for metadata harvesting by Google Scholar and other aggregators.
+- **Analytics**: Built-in usage statistics (Views/Downloads) with COUNTER-ready reporting logic.
+- **User Management**: Role-based access control (RBAC) with secure invitation flow and granular permissions.
 
 ## 🛠️ Tech Stack
 

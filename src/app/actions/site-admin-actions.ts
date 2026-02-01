@@ -30,19 +30,34 @@ export async function createJournal(data: {
   description?: string;
   issn?: string;
   publisher?: string;
+  initials?: string;
 }) {
-  const journal = await prisma.journal.create({
-    data: {
-      name: data.name,
-      subdomain: data.subdomain.toLowerCase(),
-      description: data.description,
-      issn: data.issn,
-      publisher: data.publisher
-    }
-  });
+  try {
+    const existing = await prisma.journal.findUnique({
+      where: { subdomain: data.subdomain.toLowerCase() }
+    });
 
-  revalidatePath('/admin/journals');
-  return journal;
+    if (existing) {
+      return { success: false, error: "Subdomain is already taken." };
+    }
+
+    const journal = await prisma.journal.create({
+      data: {
+        name: data.name,
+        subdomain: data.subdomain.toLowerCase(),
+        description: data.description,
+        issn: data.issn,
+        publisher: data.publisher,
+        initials: data.initials
+      }
+    });
+
+    revalidatePath('/site-admin/journals');
+    return { success: true, journal };
+  } catch (error) {
+    console.error("Failed to create journal:", error);
+    return { success: false, error: "Failed to create journal. Please try again." };
+  }
 }
 
 /**

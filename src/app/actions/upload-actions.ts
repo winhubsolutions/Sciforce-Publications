@@ -1,0 +1,257 @@
+"use server";
+
+import { writeFile, mkdir } from "fs/promises";
+import path from "path";
+import { existsSync } from "fs";
+import prisma from "@/lib/prisma"; // Ensure prisma is imported
+import { FileStage, FileType } from "@prisma/client";
+import { getCurrentUser } from "@/lib/auth";
+import { unlink } from "fs/promises";
+import { revalidatePath } from "next/cache";
+
+export async function deleteSubmissionFile(fileId: string, submissionId: string) {
+  const user = await getCurrentUser();
+  if (!user) throw new Error("Unauthorized");
+
+  // 1. Get file record to find path
+  const fileRecord = await prisma.submissionFile.findUnique({
+    where: { id: fileId }
+  });
+
+  if (!fileRecord) throw new Error("File not found");
+
+  // 2. Delete from DB
+  await prisma.submissionFile.delete({
+    where: { id: fileId }
+  });
+
+  // 3. Delete from Disk (if path is local)
+  // path is stored as /uploads/submissions/...
+  if (fileRecord.path.startsWith("/uploads")) {
+     const absolutePath = path.join(process.cwd(), "public", fileRecord.path);
+     try {
+       if (existsSync(absolutePath)) {
+         await unlink(absolutePath);
+       }
+     } catch (e) {
+       console.error("Failed to delete file from disk:", e);
+       // Continue even if disk deletion fails
+     }
+  }
+
+  // 4. Audit Log
+  await prisma.auditLog.create({
+    data: {
+      action: "FILE_DELETED",
+      userId: user.id,
+      submissionId: submissionId,
+      details: `Deleted file: ${fileRecord.originalName} (${fileRecord.type})`
+    }
+  });
+
+  revalidatePath(`/dashboard/editor/submission/${submissionId}`);
+  return { success: true };
+}
+
+
+export async function updateSubmissionFileMetadata(fileId: string, submissionId: string, updates: { originalName?: string, type?: FileType }) {
+    const user = await getCurrentUser();
+    if (!user) throw new Error("Unauthorized");
+  
+    await prisma.submissionFile.update({
+      where: { id: fileId },
+      data: updates
+    });
+    
+    // Log metadata update
+    await prisma.auditLog.create({
+      data: {
+        action: "FILE_METADATA_UPDATED",
+        userId: user.id,
+        submissionId: submissionId,
+        details: `Updated file ${fileId}: ${JSON.stringify(updates)}`
+      }
+    });
+  
+    revalidatePath(`/dashboard/editor/submission/${submissionId}`);
+    return { success: true };
+}
+
+export async function getFileHistory(submissionId: string, filename: string) {
+    const logs = await prisma.auditLog.findMany({
+        where: {
+            submissionId: submissionId,
+            OR: [
+                { details: { contains: filename } },
+                { action: "FILE_UPLOADED" }, // Include generic uploads just in case
+                { action: "FILE_METADATA_UPDATED" },
+                { action: "FILE_DELETED" }
+            ]
+        },
+        include: {
+            user: true
+        },
+        orderBy: {
+            createdAt: "desc"
+        }
+    });
+
+    // Filter loosely on client side if needed, or return all relevant file logs
+    return logs.map(log => ({
+        date: log.createdAt,
+        user: log.user?.fullName || "System",
+        event: log.details || log.action
+    }));
+}
+
+export async function uploadIssueGalley(formData: FormData) {
+  const file = formData.get("file") as File;
+  
+  if (!file) {
+    throw new Error("No file provided");
+  }
+
+  const bytes = await file.arrayBuffer();
+  const buffer = Buffer.from(bytes);
+
+  // Create upload directory if it doesn't exist
+  const uploadDir = path.join(process.cwd(), "public", "uploads", "issues");
+  if (!existsSync(uploadDir)) {
+    await mkdir(uploadDir, { recursive: true });
+  }
+
+  // Generate unique filename
+  const timestamp = Date.now();
+  const filename = `${timestamp}-${file.name.replace(/\s/g, "-")}`;
+  const filepath = path.join(uploadDir, filename);
+
+  // Write file
+  await writeFile(filepath, buffer);
+
+  // Return the public URL
+  return `/uploads/issues/${filename}`;
+}
+
+export async function uploadSubmissionFile(formData: FormData) {
+    const file = formData.get("file") as File;
+    const submissionId = formData.get("submissionId") as string;
+    const component = formData.get("component") as string; // MANUSCRIPT, etc.
+
+    if (!file || !submissionId) {
+      throw new Error("Missing file or submission ID");
+    }
+  
+    const bytes = await file.arrayBuffer();
+    const buffer = Buffer.from(bytes);
+  
+    // Create upload directory
+    const uploadDir = path.join(process.cwd(), "public", "uploads", "submissions", submissionId);
+    if (!existsSync(uploadDir)) {
+      await mkdir(uploadDir, { recursive: true });
+    }
+  
+    // Generate filename
+    const timestamp = Date.now();
+    const filename = `${submissionId}-${component}-${timestamp}-${file.name.replace(/\s/g, "-")}`;
+    const filepath = path.join(uploadDir, filename);
+    const publicUrl = `/uploads/submissions/${submissionId}/${filename}`;
+  
+    // Write file
+    await writeFile(filepath, buffer);
+  
+    // Create DB Record
+    // Map component to FileType
+    let fileType: FileType = FileType.MANUSCRIPT;
+    if (component === "SUPPLEMENTARY") fileType = FileType.SUPPLEMENTARY;
+    else if (component === "APPENDIX") fileType = FileType.APPENDIX;
+
+     const user = await getCurrentUser();
+
+    await prisma.submissionFile.create({
+        data: {
+            submissionId,
+            type: fileType,
+            fileStage: FileStage.SUBMISSION, // Defaulting to SUBMISSION stage for now
+            path: publicUrl,
+            originalName: file.name,
+            mimeType: file.type,
+            revision: 1
+        }
+    });
+
+    // Audit Log for Upload
+    if (user) {
+        await prisma.auditLog.create({
+            data: {
+                action: "FILE_UPLOADED",
+                userId: user.id,
+                submissionId: submissionId,
+                details: `A file "${file.name}" was uploaded for submission ${submissionId} by ${user.fullName}.`
+            }
+        });
+    }
+  
+    return { success: true, path: publicUrl };
+  }
+
+export async function uploadLibraryFile(formData: FormData) {
+  const file = formData.get("file") as File;
+  const journalId = formData.get("journalId") as string;
+
+  if (!file || !journalId) {
+    throw new Error("Missing file or journal ID");
+  }
+
+  const bytes = await file.arrayBuffer();
+  const buffer = Buffer.from(bytes);
+
+  // Create upload directory
+  const uploadDir = path.join(process.cwd(), "public", "uploads", "library", journalId);
+  if (!existsSync(uploadDir)) {
+    await mkdir(uploadDir, { recursive: true });
+  }
+
+  // Generate filename
+  const timestamp = Date.now();
+  const filename = `${timestamp}-${file.name.replace(/\s/g, "-")}`;
+  const filepath = path.join(uploadDir, filename);
+  const publicUrl = `/uploads/library/${journalId}/${filename}`;
+
+  // Write file
+  await writeFile(filepath, buffer);
+
+  return { success: true, path: publicUrl };
+}
+
+export async function uploadBrandingFile(formData: FormData) {
+  const file = formData.get("file") as File;
+  const journalId = formData.get("journalId") as string;
+  const type = formData.get("type") as string; // logo, favicon, thumbnail, hero
+
+  if (!file) {
+    throw new Error("Missing file");
+  }
+
+  const folderName = journalId || "site-global"; // Use "site-global" for root site
+
+  const bytes = await file.arrayBuffer();
+  const buffer = Buffer.from(bytes);
+
+  // Create upload directory
+  const uploadDir = path.join(process.cwd(), "public", "uploads", "branding", folderName);
+  if (!existsSync(uploadDir)) {
+    await mkdir(uploadDir, { recursive: true });
+  }
+
+  // Generate filename
+  const timestamp = Date.now();
+  const extension = file.name.split('.').pop();
+  const filename = `${type}-${timestamp}.${extension}`;
+  const filepath = path.join(uploadDir, filename);
+  const publicUrl = `/uploads/branding/${folderName}/${filename}`;
+
+  // Write file
+  await writeFile(filepath, buffer);
+
+  return { success: true, path: publicUrl };
+}

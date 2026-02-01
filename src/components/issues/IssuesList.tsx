@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Plus, ChevronRight, ChevronDown, Archive, HelpCircle } from "lucide-react";
+import { ChevronRight, ChevronDown, HelpCircle } from "lucide-react";
 import Link from "next/link";
 import CreateIssueModal from "./CreateIssueModal";
 import PublishIssueModal from "./PublishIssueModal";
@@ -25,7 +25,7 @@ interface IssuesListProps {
   subdomain: string;
 }
 
-export default function IssuesList({ issues, journalId, subdomain }: IssuesListProps) {
+export default function IssuesList({ issues, journalId }: IssuesListProps) {
   const [activeTab, setActiveTab] = useState<"future" | "back">("future");
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [publishModalState, setPublishModalState] = useState<{ id: string, currentState: boolean } | null>(null);
@@ -44,7 +44,7 @@ export default function IssuesList({ issues, journalId, subdomain }: IssuesListP
     setPublishModalState({ id: issueId, currentState });
   };
 
-  const handleConfirmPublish = async (sendEmail: boolean) => {
+  const handleConfirmPublish = async (_sendEmail: boolean) => {
     if (!publishModalState) return;
     
     setPublishing(publishModalState.id);
@@ -153,7 +153,7 @@ export default function IssuesList({ issues, journalId, subdomain }: IssuesListP
                                        Edit
                                     </Link>
                                     <Link 
-                                       href={`/issue/${issue.id}`}
+                                       href={`/issue/view/${issue.id}`}
                                        className="text-[#007ab2] hover:underline"
                                     >
                                        Preview

@@ -5,16 +5,14 @@ import { getCurrentUser } from "@/lib/auth";
 import { SubmissionStage } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 
-export type DecisionType = "ACCEPT_SUBMISSION" | "REVISIONS_REQUIRED" | "RESUBMIT_FOR_REVIEW" | "DECLINE_SUBMISSION";
+export type DecisionType = "ACCEPT_SUBMISSION" | "REVISIONS_REQUIRED" | "RESUBMIT_FOR_REVIEW" | "DECLINE_SUBMISSION" | "SEND_TO_REVIEW" | "CANCEL_COPYEDITING";
 
-export async function recordDecision(submissionId: string, decision: DecisionType, comments: string) {
+export async function recordDecision(submissionId: string, decision: DecisionType, comments: string, currentStage: SubmissionStage, currentRound: number = 1) {
   const user = await getCurrentUser();
   if (!user) throw new Error("Unauthorized");
 
-  // In a real app, verify user is EDITOR for this journal
-
-  // 1. Update the submission status based on decision
-  let newStage: SubmissionStage = SubmissionStage.REVIEW;
+  // 1. Determine new stage and status
+  let newStage: SubmissionStage = currentStage;
   let newStatus: string = "QUEUED";
 
   switch (decision) {
@@ -23,41 +21,94 @@ export async function recordDecision(submissionId: string, decision: DecisionTyp
       newStatus = "ACCEPTED";
       break;
     case "REVISIONS_REQUIRED":
-      newStage = SubmissionStage.REVIEW; // Stays in review, but status changes
-      newStatus = "REVISIONS_REQUESTED";
+      newStage = SubmissionStage.REVIEW; 
+      newStatus = "IN_REVIEW";
       break;
     case "RESUBMIT_FOR_REVIEW":
        newStage = SubmissionStage.REVIEW;
-       newStatus = "RESUBMIT_FOR_REVIEW";
+       newStatus = "IN_REVIEW";
        break;
     case "DECLINE_SUBMISSION":
-      newStage = SubmissionStage.PRODUCTION; // OJS moves declined to archives/production queue mostly or just marks logic
-      newStatus = "DECLINED";
+      newStatus = "REJECTED";
       break;
+    case "SEND_TO_REVIEW":
+        newStage = SubmissionStage.REVIEW;
+        newStatus = "IN_REVIEW";
+        break;
+    case "CANCEL_COPYEDITING":
+        newStage = SubmissionStage.REVIEW;
+        newStatus = "IN_REVIEW";
+        break;
   }
 
-  // If declined, logic might differ (archiving), but for Parity MVP we update status.
+  // 2. Find or create ReviewRound if in review
+  // 2. Find or create ReviewRound
+  let reviewRoundId: string | undefined;
+  
+  if (newStage === SubmissionStage.REVIEW) {
+    // If we are starting a NEW round (Resubmit), increment. 
+    // Otherwise (Revisions Required, or initial Send to Review), use current.
+    let targetRound = currentRound;
+    
+    if (decision === "RESUBMIT_FOR_REVIEW") {
+       targetRound = currentRound + 1;
+    }
 
+    // Checking for initial 'Send to Review' from Submission stage
+    if (currentStage === SubmissionStage.SUBMISSION && newStage === SubmissionStage.REVIEW) {
+       targetRound = 1;
+    }
+
+    const round = await prisma.reviewRound.upsert({
+      where: {
+        submissionId_stageId_round: {
+          submissionId,
+          stageId: SubmissionStage.REVIEW,
+          round: targetRound
+        }
+      },
+      update: { status: 1 }, // Ensure active
+      create: {
+        submissionId,
+        stageId: SubmissionStage.REVIEW,
+        round: targetRound,
+        status: 1
+      }
+    });
+    reviewRoundId = round.id;
+  }
+
+  // 3. Update the submission
   await prisma.submission.update({
     where: { id: submissionId },
     data: {
       stage: newStage,
-      status: newStatus
+      status: newStatus as any // status needs to match expected values in schema
     }
   });
 
-  // 2. Log the decision in Audit Log
+  // 4. Create Decision Log entry
+  await prisma.decisionLog.create({
+    data: {
+      submissionId,
+      editorId: user.id,
+      decision: newStatus as any,
+      stage: currentStage,
+      round: currentRound,
+      comments,
+      reviewRoundId
+    }
+  });
+
+  // 5. Audit Log
   await prisma.auditLog.create({
     data: {
       action: "EDITOR_DECISION",
       userId: user.id,
       submissionId: submissionId,
-      details: `Editor recorded decision: ${decision}. Comments: ${comments.substring(0, 100)}...`
+      details: `Editor recorded decision: ${decision}.`
     }
   });
-
-  // 3. (Stub) Notify Author
-  // await sendEmail(authorId, ...)
 
   revalidatePath(`/dashboard/editor/submission/${submissionId}`);
   return { success: true };

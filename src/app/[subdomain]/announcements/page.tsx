@@ -1,5 +1,5 @@
 import prisma from "@/lib/prisma";
-import { getJournalBySubdomain } from "@/lib/journal";
+import { getJournalBySubdomain, JournalWithMenus } from "@/lib/journal";
 import { getCurrentUser } from "@/lib/auth";
 import { notFound } from "next/navigation";
 import Link from "next/link";
@@ -8,6 +8,9 @@ import PublicNavbar from "@/components/public-site/PublicNavbar";
 import PublicHero from "@/components/public-site/PublicHero";
 import PublicFooter from "@/components/public-site/PublicFooter";
 import { Metadata } from "next";
+
+import { getNavigationMenu, getFooterMenu } from "@/lib/navigation-utils";
+import StatTracker from "@/components/stats/StatTracker";
 
 export async function generateMetadata({ 
   params 
@@ -38,7 +41,7 @@ export default async function AnnouncementsPage({
   params: Promise<{ subdomain: string }> 
 }) {
   const { subdomain } = await params;
-  const journal = await getJournalBySubdomain(subdomain);
+  const journal = await getJournalBySubdomain(subdomain) as JournalWithMenus;
   const user = await getCurrentUser();
   
   if (!journal) notFound();
@@ -52,18 +55,8 @@ export default async function AnnouncementsPage({
   });
 
   // Prepare Menu Items
-  const menuItems = journal.navigationMenus?.length > 0
-    ? journal.navigationMenus.map(item => ({
-        label: item.label,
-        url: item.url || (item.pageId ? `/page/${item.page?.path}` : '#')
-      }))
-    : [
-        { label: "Current", url: "/" },
-        { label: "Archives", url: "/issue/archive" },
-        { label: "Announcements", url: "/announcements" },
-        { label: "About", url: "/about" },
-    ];
-
+  const menuItems = getNavigationMenu(journal.navigationMenus);
+  const footerItems = getFooterMenu(journal.navigationMenus);
   const primaryColor = journal.primaryColor || "#007ab2";
 
   return (
@@ -77,11 +70,17 @@ export default async function AnnouncementsPage({
         dashboardUrl="/dashboard"
       />
 
+      <StatTracker 
+        journalId={journal.id} 
+        type="ANNOUNCEMENTS" 
+      />
+
       <PublicHero
         title="Announcements"
         description={`Latest news and updates from ${journal.name}`}
         show={true}
         primaryColor={primaryColor}
+        heroBackgroundUrl={journal.heroBackgroundUrl}
       />
 
       <main className="max-w-[1000px] mx-auto px-4 py-8 flex-1 w-full">
@@ -129,10 +128,7 @@ export default async function AnnouncementsPage({
       <PublicFooter 
         siteTitle={journal.name}
         content={journal.footerContent}
-        links={[
-            { label: "About", url: "/about" },
-            { label: "Contact", url: "/contact" }
-        ]} 
+        links={footerItems} 
       />
     </div>
   );

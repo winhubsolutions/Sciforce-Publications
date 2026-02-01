@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { updateJournalContact } from "@/app/actions/settings-actions";
-import { Save, AlertCircle, Globe } from "lucide-react";
+import { AlertCircle, Globe } from "lucide-react";
 
 interface ContactManagerProps {
   journal: {
@@ -40,10 +40,10 @@ export default function ContactManager({ journal }: ContactManagerProps) {
     setMessage(null);
     try {
       await updateJournalContact(journal.id, formData);
-      setMessage({ type: 'success', text: 'Journal contact details updated successfully.' });
+      setMessage({ type: 'success', text: 'Contact details updated successfully.' });
     } catch (err) {
       const error = err as Error;
-      setMessage({ type: 'error', text: error.message || 'Error synchronization failed.' });
+      setMessage({ type: 'error', text: error.message || 'Error updating contact details.' });
     } finally {
       setLoading(false);
     }
@@ -52,7 +52,7 @@ export default function ContactManager({ journal }: ContactManagerProps) {
   return (
     <div className="bg-white border border-slate-200 shadow-sm rounded-sm">
         {/* Tabs Header */}
-        <div className="flex justify-end border-b border-slate-200 bg-slate-50 px-4 pt-2">
+        <div className="flex justify-end border-b border-slate-200 bg-slate-50 px-4 pt-2 mb-8">
             {['Spanish', 'French', 'Portuguese', 'English'].map(lang => (
                 <button 
                 key={lang}
@@ -64,7 +64,7 @@ export default function ContactManager({ journal }: ContactManagerProps) {
             ))}
         </div>
 
-      <form onSubmit={handleSubmit} className="p-8 space-y-12 max-w-4xl mx-auto">
+      <form onSubmit={handleSubmit} className="px-8 pb-8 space-y-12 max-w-4xl mx-auto">
         {message && (
             <div className={`p-4 text-[11px] font-black uppercase tracking-widest flex items-center gap-3 border ${message.type === 'success' ? 'bg-emerald-50 text-emerald-800 border-emerald-100' : 'bg-red-50 text-red-800 border-red-100'}`}>
                 {message.type === 'error' && <AlertCircle className="w-3.5 h-3.5" />}
@@ -74,25 +74,28 @@ export default function ContactManager({ journal }: ContactManagerProps) {
 
         {/* Principal Contact */}
         <section className="grid grid-cols-12 gap-8">
-            <div className="col-span-4 space-y-2">
-                <h3 className="text-sm font-bold text-slate-800">Principal Contact</h3>
+            <div className="col-span-4">
+                <h3 className="text-sm font-bold text-slate-800 mb-2">Principal Contact</h3>
                 <p className="text-xs text-slate-500 leading-relaxed">
                     Enter contact details, typically for a principal editorship, managing editorship, or administrative staff position, which can be displayed on your publicly accessible website.
                 </p>
             </div>
             <div className="col-span-8 space-y-6">
-                <div className="max-w-md space-y-1">
+                <div className="space-y-1">
                     <label className="text-[11px] font-bold text-slate-600">Name <span className="text-red-600">*</span></label>
-                    <input 
-                        type="text" 
-                        className="ojs-input"
-                        value={formData.contactName}
-                        onChange={e => setFormData({ ...formData, contactName: e.target.value })}
-                        required
-                    />
+                    <div className="relative">
+                        <input 
+                            type="text" 
+                            className="ojs-input"
+                            value={formData.contactName}
+                            onChange={e => setFormData({ ...formData, contactName: e.target.value })}
+                            required
+                        />
+                         {/* Placeholder for localized icon if strictly following masthead */}
+                    </div>
                 </div>
 
-                <div className="max-w-md space-y-1">
+                <div className="space-y-1">
                     <label className="text-[11px] font-bold text-slate-600">Email <span className="text-red-600">*</span></label>
                     <input 
                         type="email" 
@@ -103,17 +106,17 @@ export default function ContactManager({ journal }: ContactManagerProps) {
                     />
                 </div>
 
-                <div className="max-w-md space-y-1">
+                <div className="space-y-1">
                     <label className="text-[11px] font-bold text-slate-600">Phone</label>
                     <input 
-                        type="text" 
+                        type="tel" 
                         className="ojs-input"
                         value={formData.contactPhone}
                         onChange={e => setFormData({ ...formData, contactPhone: e.target.value })}
                     />
                 </div>
 
-                <div className="max-w-md space-y-1">
+                <div className="space-y-1">
                     <label className="text-[11px] font-bold text-slate-600">Affiliation</label>
                     <div className="relative">
                         <input 
@@ -126,13 +129,15 @@ export default function ContactManager({ journal }: ContactManagerProps) {
                     </div>
                 </div>
 
-                <div className="max-w-md space-y-1">
+                <div className="space-y-1">
                     <label className="text-[11px] font-bold text-slate-600">Mailing Address</label>
-                    <textarea 
-                        className="ojs-input h-24"
-                        value={formData.contactAddress}
-                        onChange={e => setFormData({ ...formData, contactAddress: e.target.value })}
-                    />
+                    <div className="relative">
+                        <textarea 
+                            className="ojs-input min-h-[100px] resize-y"
+                            value={formData.contactAddress}
+                            onChange={e => setFormData({ ...formData, contactAddress: e.target.value })}
+                        />
+                    </div>
                 </div>
             </div>
         </section>
@@ -141,14 +146,14 @@ export default function ContactManager({ journal }: ContactManagerProps) {
 
         {/* Technical Support Contact */}
         <section className="grid grid-cols-12 gap-8">
-            <div className="col-span-4 space-y-2">
-                <h3 className="text-sm font-bold text-slate-800">Technical Support Contact</h3>
+            <div className="col-span-4">
+                <h3 className="text-sm font-bold text-slate-800 mb-2">Technical Support Contact</h3>
                 <p className="text-xs text-slate-500 leading-relaxed">
                     A contact person who can assist editors, authors and reviewers with any problems they have submitting, editing, reviewing or publishing material.
                 </p>
             </div>
             <div className="col-span-8 space-y-6">
-                <div className="max-w-md space-y-1">
+                <div className="space-y-1">
                     <label className="text-[11px] font-bold text-slate-600">Name <span className="text-red-600">*</span></label>
                     <input 
                         type="text" 
@@ -159,7 +164,7 @@ export default function ContactManager({ journal }: ContactManagerProps) {
                     />
                 </div>
 
-                <div className="max-w-md space-y-1">
+                <div className="space-y-1">
                     <label className="text-[11px] font-bold text-slate-600">Email <span className="text-red-600">*</span></label>
                     <input 
                         type="email" 
@@ -170,10 +175,10 @@ export default function ContactManager({ journal }: ContactManagerProps) {
                     />
                 </div>
 
-                <div className="max-w-md space-y-1">
+                <div className="space-y-1">
                     <label className="text-[11px] font-bold text-slate-600">Phone</label>
                     <input 
-                        type="text" 
+                        type="tel" 
                         className="ojs-input"
                         value={formData.supportPhone}
                         onChange={e => setFormData({ ...formData, supportPhone: e.target.value })}

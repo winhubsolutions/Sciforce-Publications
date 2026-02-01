@@ -46,7 +46,10 @@ export default function Breadcrumbs({ subdomain }: { subdomain: string }) {
 
   return (
     <nav className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-6 border-b border-slate-200 pb-2">
-      <Link href={`/dashboard/editor`} className="hover:text-[#007ab2] transition-colors flex items-center gap-1">
+      <Link 
+        href={pathname.includes('/author') ? `/dashboard/author` : `/dashboard/editor`} 
+        className="hover:text-[#007ab2] transition-colors flex items-center gap-1"
+      >
          <Home className="w-3 h-3" /> Dashboard
       </Link>
       

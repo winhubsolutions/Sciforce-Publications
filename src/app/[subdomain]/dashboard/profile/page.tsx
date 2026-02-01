@@ -1,6 +1,7 @@
 import { getCurrentUser } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import ProfileForm from "@/components/dashboard/ProfileForm";
+import TwoFactorSettings from "@/components/dashboard/TwoFactorSettings";
 
 export default async function ProfilePage() {
   const user = await getCurrentUser();
@@ -19,6 +20,8 @@ export default async function ProfilePage() {
       </div>
 
       <ProfileForm user={user} />
+      
+      <TwoFactorSettings twoFactorEnabled={user.twoFactorEnabled} />
     </div>
   );
 }

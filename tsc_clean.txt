@@ -1,0 +1,22 @@
+﻿src/app/[subdomain]/dashboard/author/page.tsx(131,39): error TS2367: This comparison appears to be unintentional because the types 'SubmissionStatus' and '"REVISIONS_REQUESTED"' have no overlap.
+src/app/[subdomain]/dashboard/editor/distribution/payments/page.tsx(4,10): error TS2305: Module '"@/lib/auth"' has no exported member 'getUser'.
+src/app/[subdomain]/dashboard/editor/submission/[id]/page.tsx(82,11): error TS2322: Type '{ reviews: ({ reviewer: { id: string; email: string; passwordHash: string; fullName: string; affiliation: string | null; country: string | null; isSiteAdmin: boolean; twoFactorEnabled: boolean; twoFactorSecret: string | null; twoFactorBackupCodes: string | null; }; } & { ...; })[]; ... 5 more ...; reviewRounds: { .....' is not assignable to type 'SubmissionData'.
+  Types of property 'reviewRounds' are incompatible.
+    Type '{ id: string; status: number | null; submissionId: string; stageId: SubmissionStage; round: number; }[]' is not assignable to type 'ReviewRound[]'.
+      Type '{ id: string; status: number | null; submissionId: string; stageId: SubmissionStage; round: number; }' is not assignable to type 'ReviewRound'.
+        Types of property 'status' are incompatible.
+          Type 'number | null' is not assignable to type 'string | null | undefined'.
+            Type 'number' is not assignable to type 'string'.
+src/app/[subdomain]/search/temp.tsx(8,45): error TS2307: Cannot find module '@/app/actions/journal-actions' or its corresponding type declarations.
+src/app/actions/issue-actions.ts(77,21): error TS2339: Property 'urlPath' does not exist on type '{ volume: string; number: string; year: string; title: string; description: string; }'.
+src/app/actions/publication-actions.ts(25,9): error TS2578: Unused '@ts-expect-error' directive.
+src/app/actions/reviewer-actions.ts(75,7): error TS2578: Unused '@ts-expect-error' directive.
+src/app/actions/reviewer-actions.ts(93,7): error TS2578: Unused '@ts-expect-error' directive.
+src/app/site-admin/journals/page.tsx(25,7): error TS2741: Property 'id' is missing in type '{ sub: string; validUntil: number; }' but required in type 'JWT'.
+src/components/dashboards/StatisticsManager.tsx(4,10): error TS2305: Module '"@/app/actions/stats-actions"' has no exported member 'getMonthlyStats'.
+src/components/dashboards/StatisticsManager.tsx(4,27): error TS2305: Module '"@/app/actions/stats-actions"' has no exported member 'getArticleStats'.
+src/components/settings/AnnouncementManager.tsx(135,15): error TS2552: Cannot find name 'updateAnnouncement'. Did you mean 'announcements'?
+src/lib/actions/editorial.ts(6,42): error TS2305: Module '"@prisma/client"' has no exported member 'Recommendation'.
+src/lib/actions/editorial.ts(12,3): error TS2578: Unused '@ts-expect-error' directive.
+src/lib/services/seeder-service.ts(74,9): error TS2353: Object literal may only specify known properties, and 'fileName' does not exist in type 'Without<SubmissionFileCreateInput, SubmissionFileUncheckedCreateInput> & SubmissionFileUncheckedCreateInput'.
+src/lib/services/seeder-service.ts(98,9): error TS2353: Object literal may only specify known properties, and 'fileName' does not exist in type 'Without<SubmissionFileCreateInput, SubmissionFileUncheckedCreateInput> & SubmissionFileUncheckedCreateInput'.

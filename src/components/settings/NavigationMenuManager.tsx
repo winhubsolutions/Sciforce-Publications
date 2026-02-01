@@ -9,8 +9,17 @@ import {
 import { Plus, Trash2, Edit2, GripVertical, Loader2, Save, ExternalLink, Lock, ChevronRight, ChevronDown } from "lucide-react";
 import { NavItem, getMergedNavigation } from "@/lib/navigation";
 import { useCallback } from "react";
+import { StaticPage } from "@prisma/client";
 
-export default function NavigationMenuManager({ journalId }: { journalId: string }) {
+export default function NavigationMenuManager({ 
+  journalId, 
+  staticPages = [], 
+  includeSystemItems = true 
+}: { 
+  journalId?: string; 
+  staticPages?: StaticPage[]; 
+  includeSystemItems?: boolean;
+}) {
   const [items, setItems] = useState<NavItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [editingItem, setEditingItem] = useState<Partial<NavItem> | null>(null);
@@ -20,9 +29,9 @@ export default function NavigationMenuManager({ journalId }: { journalId: string
   const load = useCallback(async () => {
     setLoading(true);
     const fetchedItems = await getNavigationItems(journalId);
-    setItems(getMergedNavigation(fetchedItems));
+    setItems(getMergedNavigation(fetchedItems, includeSystemItems));
     setLoading(false);
-  }, [journalId]);
+  }, [journalId, includeSystemItems]);
 
   useEffect(() => {
     load();
@@ -45,6 +54,7 @@ export default function NavigationMenuManager({ journalId }: { journalId: string
         id: editingItem.id,
         label: editingItem.label,
         url: editingItem.url || undefined,
+        pageId: editingItem.pageId || undefined,
         parentId: editingItem.parentId || undefined,
         type: editingItem.type || "PRIMARY",
         order: editingItem.order || 0
@@ -142,20 +152,29 @@ export default function NavigationMenuManager({ journalId }: { journalId: string
 
           <div className="flex items-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
             {!item.isSystem ? (
-               <>
+               <div className="flex items-center gap-1.5">
+                 <button 
+                   onClick={() => setEditingItem({ type: item.type, parentId: item.id, label: '', url: '' })}
+                   className="text-[9px] font-black text-[#007ab2] uppercase flex items-center gap-1 bg-white border border-[#007ab2]/20 px-2 py-1.5 hover:bg-[#007ab2] hover:text-white transition-colors rounded-sm shadow-sm"
+                   title="Add Sub-Item"
+                 >
+                   <Plus className="w-2.5 h-2.5" />
+                 </button>
                  <button 
                    onClick={() => setEditingItem(item)}
                    className="p-1.5 text-slate-400 hover:text-[#007ab2] bg-white border border-slate-200 rounded-sm shadow-sm"
+                   title="Edit Item"
                  >
                    <Edit2 className="w-3.5 h-3.5" />
                  </button>
                  <button 
                    onClick={() => handleDelete(item.id)}
                    className="p-1.5 text-slate-400 hover:text-red-500 bg-white border border-slate-200 rounded-sm shadow-sm"
+                   title="Delete Item"
                  >
                    <Trash2 className="w-3.5 h-3.5" />
                  </button>
-               </>
+               </div>
             ) : (
               <button 
                 onClick={() => setEditingItem({ type: 'PRIMARY', parentId: item.id, label: '', url: '' })}
@@ -212,15 +231,41 @@ export default function NavigationMenuManager({ journalId }: { journalId: string
                  />
                </div>
 
-               <div className="space-y-1.5">
-                  <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Path or URL</label>
-                  <input 
-                    type="text" 
-                    value={editingItem.url || ''} 
-                    onChange={e => setEditingItem({...editingItem, url: e.target.value})}
-                    className="ojs-input font-mono"
-                    placeholder="/ethics or https://..."
-                  />
+               <div className="space-y-4 pt-2">
+                  <div className="space-y-1.5">
+                    <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Link to Static Page</label>
+                    <select 
+                      value={editingItem.pageId || ''} 
+                      onChange={e => {
+                        const pid = e.target.value;
+                        const page = staticPages.find(p => p.id === pid);
+                        setEditingItem({
+                          ...editingItem, 
+                          pageId: pid || undefined,
+                          url: pid ? `/${page?.path}` : editingItem.url
+                        });
+                      }}
+                      className="ojs-input font-bold"
+                    >
+                      <option value="">Custom URL...</option>
+                      {staticPages.map(p => (
+                        <option key={p.id} value={p.id}>{p.title} (/{p.path})</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {!editingItem.pageId && (
+                    <div className="space-y-1.5">
+                        <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Custom Path or URL</label>
+                        <input 
+                          type="text" 
+                          value={editingItem.url || ''} 
+                          onChange={e => setEditingItem({...editingItem, url: e.target.value})}
+                          className="ojs-input font-mono"
+                          placeholder="/ethics or https://..."
+                        />
+                    </div>
+                  )}
                </div>
 
                <div className="space-y-1.5">

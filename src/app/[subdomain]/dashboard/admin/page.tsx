@@ -1,6 +1,7 @@
 import { getJournalBySubdomain } from "@/lib/journal";
 import { notFound } from "next/navigation";
 import { Settings, Globe, Mail, ListTree, Save } from "lucide-react";
+import DeveloperToolsPanel from "@/components/admin/DeveloperToolsPanel";
 
 export default async function JournalSettingsPage({ 
   params 
@@ -16,7 +17,7 @@ export default async function JournalSettingsPage({
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-3xl font-bold text-slate-900 tracking-tight">Journal Settings</h1>
-          <p className="text-slate-500">Configure your journal's identity and editorial policies.</p>
+          <p className="text-slate-500">Configure your journal&apos;s identity and editorial policies.</p>
         </div>
         <button className="px-6 py-3 bg-indigo-600 text-white font-bold rounded-2xl shadow-lg shadow-indigo-100 hover:bg-indigo-700 transition-all flex items-center gap-2">
           <Save className="w-4 h-4" /> Save Changes
@@ -86,6 +87,8 @@ export default async function JournalSettingsPage({
               </div>
             </section>
           </div>
+          
+          <DeveloperToolsPanel journalId={journal.id} />
         </div>
       </div>
     </div>

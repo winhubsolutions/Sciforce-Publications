@@ -1,16 +1,18 @@
 "use client";
 
 import { useState } from "react";
-import { CheckCircle, AlertTriangle, FileX, RefreshCw } from "lucide-react";
 import { recordDecision, DecisionType } from "@/app/actions/decision-actions";
+import { SubmissionStage } from "@prisma/client";
 
 interface RecordDecisionModalProps {
   submissionId: string;
   isOpen: boolean;
   onClose: () => void;
+  stage: SubmissionStage;
+  round?: number;
 }
 
-export default function RecordDecisionModal({ submissionId, isOpen, onClose }: RecordDecisionModalProps) {
+export default function RecordDecisionModal({ submissionId, isOpen, onClose, stage, round = 1 }: RecordDecisionModalProps) {
   const [decision, setDecision] = useState<DecisionType | "">("");
   const [comments, setComments] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -21,7 +23,7 @@ export default function RecordDecisionModal({ submissionId, isOpen, onClose }: R
     if (!decision) return;
     setSubmitting(true);
     try {
-      await recordDecision(submissionId, decision as DecisionType, comments);
+      await recordDecision(submissionId, decision as DecisionType, comments, stage, round);
       onClose();
     } catch (error) {
       console.error(error);
@@ -31,64 +33,71 @@ export default function RecordDecisionModal({ submissionId, isOpen, onClose }: R
     }
   };
 
-  const decisions = [
-    { value: "ACCEPT_SUBMISSION", label: "Accept Submission", icon: CheckCircle },
-    { value: "REVISIONS_REQUIRED", label: "Request Revisions", icon: AlertTriangle },
-    { value: "RESUBMIT_FOR_REVIEW", label: "Resubmit for Review", icon: RefreshCw },
-    { value: "DECLINE_SUBMISSION", label: "Decline Submission", icon: FileX },
+  const decisions = stage === "SUBMISSION" ? [
+    { value: "SEND_TO_REVIEW", label: "Send to Review" },
+    { value: "DECLINE_SUBMISSION", label: "Decline Submission" }
+  ] : [
+    { value: "ACCEPT_SUBMISSION", label: "Accept Submission" },
+    { value: "REVISIONS_REQUIRED", label: "Revisions Required" },
+    { value: "RESUBMIT_FOR_REVIEW", label: "Resubmit for Review" },
+    { value: "DECLINE_SUBMISSION", label: "Decline Submission" },
   ];
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-[1px]">
-      <div className="bg-white border border-slate-300 shadow-2xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh]">
-        <div className="bg-[#f1f5f9] border-b border-slate-300 px-6 py-4 flex items-center justify-between">
-           <h3 className="text-xs font-black uppercase tracking-widest text-slate-700">Record Editorial Decision</h3>
-           <button onClick={onClose} className="text-slate-400 hover:text-slate-600 font-bold">×</button>
+      <div className="bg-white border border-[#ddd] shadow-2xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh]">
+        {/* Modal Header */}
+        <div className="bg-[#f1f1f1] border-b border-[#ddd] px-6 py-3 flex items-center justify-between">
+           <h3 className="text-[12px] font-black uppercase tracking-wider text-[#333]">Record Editorial Decision</h3>
+           <button onClick={onClose} className="text-[#999] hover:text-[#333] text-xl font-bold leading-none">&times;</button>
         </div>
 
-        <div className="p-8 space-y-6 overflow-y-auto">
-          <div className="space-y-2">
-             <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest block mb-2">Select Decision</span>
-             <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                {decisions.map((opt) => {
-                   const isSelected = decision === opt.value;
-                   return (
-                     <button
-                       key={opt.value}
-                       onClick={() => setDecision(opt.value as DecisionType)}
-                       className={`flex items-center gap-3 px-4 py-3 border transition-all text-left ${
-                           isSelected 
-                             ? 'bg-slate-50 border-[#007ab2] border-2 ring-0' 
-                             : 'bg-white border-slate-200 hover:border-slate-300'
-                       }`}
-                     >
-                       <opt.icon className={`w-4 h-4 ${isSelected ? "text-[#007ab2]" : "text-slate-400"}`} />
-                       <span className={`text-xs font-bold ${isSelected ? "text-slate-900" : "text-slate-600"}`}>{opt.label}</span>
-                     </button>
-                   )
-                })}
+        {/* Modal Body */}
+        <div className="p-8 space-y-8 overflow-y-auto">
+          <div className="space-y-4">
+             <span className="ojs-section-label">Select Decision</span>
+             <div className="space-y-2">
+                {decisions.map((opt) => (
+                   <label 
+                     key={opt.value}
+                     className={`flex items-center gap-3 px-4 py-3 border border-[#ddd] cursor-pointer transition-all
+                       ${decision === opt.value ? 'bg-[#fcfcfc] border-[#007ab2] ring-1 ring-[#007ab2]' : 'hover:bg-[#f8f8f8]'}
+                     `}
+                   >
+                     <input 
+                        type="radio" 
+                        name="decision" 
+                        value={opt.value}
+                        checked={decision === opt.value}
+                        onChange={() => setDecision(opt.value as DecisionType)}
+                        className="w-4 h-4 border-[#ccc] text-[#007ab2]"
+                     />
+                     <span className={`text-[13px] font-bold ${decision === opt.value ? 'text-[#007ab2]' : 'text-[#333]'}`}>{opt.label}</span>
+                   </label>
+                ))}
              </div>
           </div>
 
-          <div className="space-y-2">
-             <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Email Content to Author</label>
+          <div className="space-y-3">
+             <label className="ojs-section-label">Email Content to Author</label>
              <textarea 
-                rows={8}
+                rows={10}
                 value={comments}
                 onChange={e => setComments(e.target.value)}
-                className="ojs-input"
+                className="ojs-input min-h-[200px]"
                 placeholder="Enter editorial justification and required revisions..."
              />
-             <p className="text-[10px] text-slate-400 italic">This message will be sent to all primary authors upon confirmation.</p>
+             <p className="text-[11px] text-[#999] font-bold italic uppercase tracking-tight">This message will be sent to authors upon confirmation.</p>
           </div>
         </div>
 
-        <div className="bg-slate-50 px-6 py-4 border-t border-slate-200 flex justify-end gap-3">
-          <button onClick={onClose} className="ojs-btn ojs-btn-secondary">Cancel</button>
+        {/* Modal Footer */}
+        <div className="bg-[#f8f8f8] px-6 py-4 border-t border-[#ddd] flex justify-end gap-3">
+          <button onClick={onClose} className="ojs-btn ojs-btn-secondary px-8">Cancel</button>
           <button 
             onClick={handleSubmit}
             disabled={!decision || submitting}
-            className="ojs-btn ojs-btn-primary"
+            className="ojs-btn ojs-btn-primary px-10"
           >
             {submitting ? "Processing..." : "Record Decision"}
           </button>

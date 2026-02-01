@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { Journal } from "@prisma/client";
 
 interface JournalCardProps {
@@ -15,11 +16,20 @@ export default function JournalCard({ journal, primaryColor = "#007ab2", rootDom
   return (
     <article className="bg-white border border-slate-200 rounded-sm p-6 hover:shadow-md transition-shadow group">
       <div className="flex flex-col md:flex-row gap-6 items-start">
-        {/* Cover / Logo Placeholder */}
+        {/* Cover / Logo */}
         <div 
-          className="w-24 h-32 bg-slate-100 border border-slate-200 shrink-0 flex items-center justify-center text-slate-400 font-serif font-bold text-2xl transition-colors journal-card-logo"
+          className="w-24 h-32 bg-slate-100 border border-slate-200 shrink-0 flex items-center justify-center text-slate-400 font-serif font-bold text-2xl transition-colors journal-card-logo overflow-hidden relative"
         >
-          {journal.name.substring(0, 2).toUpperCase()}
+          {journal.logoUrl ? (
+            <Image 
+              src={journal.logoUrl} 
+              alt={journal.name} 
+              fill
+              className="object-contain p-2"
+            />
+          ) : (
+            journal.name.substring(0, 2).toUpperCase()
+          )}
         </div>
         
         {/* Dynamic Hover Styles */}

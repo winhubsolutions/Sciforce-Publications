@@ -1,6 +1,3 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
 generator client {
   provider = "prisma-client-js"
 }
@@ -10,7 +7,458 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-// OJS Alignment Enums
+model Journal {
+  id                 String               @id @default(cuid())
+  name               String
+  subdomain          String               @unique
+  description        String?
+  issn               String?
+  publisher          String?
+  doiPrefix          String?
+  enableAiReview     Boolean              @default(true)
+  settings           Json?
+  abbreviation       String?
+  country            String?
+  editorialTeam      String?
+  initials           String?
+  journalSummary     String?
+  onlineIssn         String?
+  printIssn          String?
+  url                String?
+  contactAddress     String?
+  contactAffiliation String?
+  contactEmail       String?
+  contactName        String?
+  contactPhone       String?
+  supportEmail       String?
+  supportName        String?
+  supportPhone       String?
+  faviconUrl         String?
+  footerContent      String?
+  logoUrl            String?
+  themeSettings      Json?
+  accentColor        String?              @default("#005a8e")
+  bodyFont           String?              @default("Inter")
+  facebookUrl        String?
+  headingFont        String?              @default("Inter")
+  instagramUrl       String?
+  linkedinUrl        String?
+  primaryColor       String?              @default("#007ab2")
+  twitterUrl         String?
+  heroBackgroundUrl  String?
+  thumbnailUrl       String?
+  authorsInfo        String?
+  createdAt          DateTime             @default(now())
+  librariansInfo     String?
+  readersInfo        String?
+  announcements      Announcement[]
+  auditLogs          AuditLog[]
+  categories         Category[]
+  issues             Issue[]
+  libraryFiles       LibraryFile[]
+  navigationMenus    NavigationMenuItem[]
+  payments           Payment[]
+  sections           Section[]
+  staticPages        StaticPage[]
+  submissions        Submission[]
+  usageStats         UsageStat[]
+  roles              UserJournalRole[]
+  volumes            Volume[]
+}
+
+model Announcement {
+  id               String    @id @default(cuid())
+  journalId        String
+  title            String
+  content          String
+  datePosted       DateTime  @default(now())
+  isPublic         Boolean   @default(true)
+  dateExpire       DateTime?
+  shortDescription String?
+  type             String?   @default("NEWS")
+  journal          Journal   @relation(fields: [journalId], references: [id])
+}
+
+model Payment {
+  id            String   @id @default(cuid())
+  journalId     String
+  userId        String
+  amount        Float
+  currency      String   @default("USD")
+  status        String   @default("PENDING")
+  type          String
+  createdAt     DateTime @default(now())
+  description   String?
+  gateway       String?  @default("MANUAL")
+  transactionId String?
+  journal       Journal  @relation(fields: [journalId], references: [id])
+  user          User     @relation(fields: [userId], references: [id])
+}
+
+model LibraryFile {
+  id           String   @id @default(cuid())
+  journalId    String
+  name         String
+  type         String
+  description  String?
+  fileUrl      String
+  publicAccess Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  journal      Journal  @relation(fields: [journalId], references: [id])
+}
+
+model User {
+  id                       String                  @id @default(cuid())
+  email                    String                  @unique
+  passwordHash             String
+  fullName                 String
+  affiliation              String?
+  country                  String?
+  isSiteAdmin              Boolean                 @default(false)
+  twoFactorBackupCodes     String?
+  twoFactorEnabled         Boolean                 @default(false)
+  twoFactorSecret          String?
+  auditLogs                AuditLog[]
+  categoryAssignments      CategoryEditor[]
+  decisionLogs             DecisionLog[]
+  discussionMessages       DiscussionMessage[]
+  discussionParticipations DiscussionParticipant[]
+  payments                 Payment[]
+  reviews                  ReviewAssignment[]
+  stageAssignments         StageAssignment[]
+  submissions              Submission[]
+  roles                    UserJournalRole[]
+}
+
+model UserJournalRole {
+  id        String  @id @default(cuid())
+  userId    String
+  journalId String
+  role      Role
+  journal   Journal @relation(fields: [journalId], references: [id])
+  user      User    @relation(fields: [userId], references: [id])
+
+  @@unique([userId, journalId, role])
+}
+
+model Volume {
+  id        String  @id @default(cuid())
+  journalId String
+  number    Int
+  year      Int
+  title     String?
+  issues    Issue[]
+  journal   Journal @relation(fields: [journalId], references: [id])
+}
+
+model Issue {
+  id            String        @id @default(cuid())
+  journalId     String
+  volumeId      String?
+  number        String
+  year          Int
+  title         String?
+  isPublished   Boolean       @default(false)
+  datePublished DateTime?
+  coverImage    String?
+  description   String?
+  isCurrent     Boolean       @default(false)
+  urlPath       String?
+  journal       Journal       @relation(fields: [journalId], references: [id])
+  volume        Volume?       @relation(fields: [volumeId], references: [id])
+  galleys       IssueGalley[]
+  articles      Submission[]
+}
+
+model IssueGalley {
+  id          String   @id @default(cuid())
+  issueId     String
+  label       String
+  locale      String?
+  publisherId String?
+  fileUrl     String
+  createdAt   DateTime @default(now())
+  issue       Issue    @relation(fields: [issueId], references: [id], onDelete: Cascade)
+}
+
+model Section {
+  id          String       @id @default(cuid())
+  journalId   String
+  title       String
+  abbrev      String?
+  journal     Journal      @relation(fields: [journalId], references: [id])
+  submissions Submission[]
+}
+
+model Category {
+  id              String           @id @default(cuid())
+  journalId       String
+  parentId        String?
+  name            String
+  path            String
+  description     String?
+  image           String?
+  sortOrder       Int              @default(0)
+  sortBy          String           @default("TITLE_ASC")
+  journal         Journal          @relation(fields: [journalId], references: [id])
+  parent          Category?        @relation("CategoryHierarchy", fields: [parentId], references: [id])
+  children        Category[]       @relation("CategoryHierarchy")
+  assignedEditors CategoryEditor[]
+  submissions     Submission[]     @relation("CategoryToSubmission")
+}
+
+model CategoryEditor {
+  id         String   @id @default(cuid())
+  categoryId String
+  userId     String
+  category   Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([categoryId, userId])
+}
+
+model Submission {
+  id                String             @id @default(cuid())
+  journalId         String
+  sectionId         String?
+  authorId          String
+  title             String
+  abstract          String
+  language          String             @default("en")
+  status            SubmissionStatus   @default(SUBMITTED)
+  issueId           String?
+  doi               String?
+  dateSubmitted     DateTime           @default(now())
+  datePublished     DateTime?
+  keywords          String[]
+  stage             SubmissionStage    @default(SUBMISSION)
+  authorsJson       Json?
+  coverImage        String?
+  pages             String?
+  coverImageAltText String?
+  urlPath           String?
+  citations         String?
+  prefix            String?
+  subtitle          String?
+  copyrightHolder   String?
+  copyrightYear     String?
+  licenseUrl        String?
+  agencies          String[]
+  coverage          String?
+  disciplines       String[]
+  languages         String[]
+  rights            String?
+  source            String?
+  subjects          String[]
+  type              String?
+  auditLogs         AuditLog[]
+  decisionLogs      DecisionLog[]
+  discussions       Discussion[]
+  plagiarismChecks  PlagiarismCheck[]
+  reviews           ReviewAssignment[]
+  reviewRounds      ReviewRound[]
+  stageAssignments  StageAssignment[]
+  author            User               @relation(fields: [authorId], references: [id])
+  issue             Issue?             @relation(fields: [issueId], references: [id])
+  journal           Journal            @relation(fields: [journalId], references: [id])
+  section           Section?           @relation(fields: [sectionId], references: [id])
+  files             SubmissionFile[]
+  usageStats        UsageStat[]
+  categories        Category[]         @relation("CategoryToSubmission")
+}
+
+model ReviewRound {
+  id           String             @id @default(cuid())
+  submissionId String
+  stageId      SubmissionStage
+  round        Int                @default(1)
+  status       Int?
+  decisions    DecisionLog[]
+  reviews      ReviewAssignment[]
+  submission   Submission         @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+
+  @@unique([submissionId, stageId, round])
+}
+
+model Discussion {
+  id           String                  @id @default(cuid())
+  submissionId String
+  subject      String
+  stage        SubmissionStage         @default(SUBMISSION)
+  isClosed     Boolean                 @default(false)
+  createdAt    DateTime                @default(now())
+  submission   Submission              @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  messages     DiscussionMessage[]
+  participants DiscussionParticipant[]
+}
+
+model DiscussionMessage {
+  id           String     @id @default(cuid())
+  discussionId String
+  userId       String
+  message      String
+  attachments  String[]
+  createdAt    DateTime   @default(now())
+  discussion   Discussion @relation(fields: [discussionId], references: [id], onDelete: Cascade)
+  user         User       @relation(fields: [userId], references: [id])
+}
+
+model DiscussionParticipant {
+  id           String     @id @default(cuid())
+  discussionId String
+  userId       String
+  discussion   Discussion @relation(fields: [discussionId], references: [id], onDelete: Cascade)
+  user         User       @relation(fields: [userId], references: [id])
+
+  @@unique([discussionId, userId])
+}
+
+model ReviewAssignment {
+  id                String       @id @default(cuid())
+  submissionId      String
+  reviewerId        String
+  status            ReviewStatus @default(PENDING)
+  score             Int?
+  comments          String?
+  dateAssigned      DateTime     @default(now())
+  dateCompleted     DateTime?
+  commentsForAuthor String?
+  commentsForEditor String?
+  dateResponse      DateTime?
+  reviewMethod      String       @default("DOUBLE_BLIND")
+  recommendation    String?
+  dueAt             DateTime?
+  responseDueAt     DateTime?
+  reviewRoundId     String?
+  reviewRound       ReviewRound? @relation(fields: [reviewRoundId], references: [id])
+  reviewer          User         @relation(fields: [reviewerId], references: [id])
+  submission        Submission   @relation(fields: [submissionId], references: [id])
+}
+
+model SubmissionFile {
+  id           String      @id @default(cuid())
+  submissionId String
+  type         FileType
+  path         String
+  fileStage    FileStage   @default(SUBMISSION)
+  revision     Int         @default(1)
+  originalName String?
+  isHtml       Boolean     @default(false)
+  mimeType     String?     @default("application/pdf")
+  createdAt    DateTime    @default(now())
+  submission   Submission  @relation(fields: [submissionId], references: [id])
+  usageStats   UsageStat[]
+}
+
+model DecisionLog {
+  id            String           @id @default(cuid())
+  submissionId  String
+  editorId      String
+  decision      SubmissionStatus
+  comments      String?
+  createdAt     DateTime         @default(now())
+  reviewRoundId String?
+  round         Int              @default(1)
+  stage         SubmissionStage  @default(SUBMISSION)
+  editor        User             @relation(fields: [editorId], references: [id])
+  reviewRound   ReviewRound?     @relation(fields: [reviewRoundId], references: [id])
+  submission    Submission       @relation(fields: [submissionId], references: [id])
+}
+
+model AuditLog {
+  id           String      @id @default(cuid())
+  submissionId String?
+  journalId    String?
+  userId       String?
+  action       String
+  details      String?
+  createdAt    DateTime    @default(now())
+  journal      Journal?    @relation(fields: [journalId], references: [id])
+  submission   Submission? @relation(fields: [submissionId], references: [id])
+  user         User?       @relation(fields: [userId], references: [id])
+}
+
+model PlagiarismCheck {
+  id           String     @id @default(cuid())
+  submissionId String
+  score        Int
+  provider     String
+  reportUrl    String?
+  createdAt    DateTime   @default(now())
+  submission   Submission @relation(fields: [submissionId], references: [id])
+}
+
+model UsageStat {
+  id           String          @id @default(cuid())
+  journalId    String
+  submissionId String?
+  fileId       String?
+  type         String
+  ip           String?
+  date         DateTime        @default(now())
+  city         String?
+  country      String?
+  file         SubmissionFile? @relation(fields: [fileId], references: [id])
+  journal      Journal         @relation(fields: [journalId], references: [id])
+  submission   Submission?     @relation(fields: [submissionId], references: [id])
+}
+
+model StaticPage {
+  id              String               @id @default(cuid())
+  journalId       String?
+  path            String
+  title           String
+  content         String
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
+  isNoIndex       Boolean              @default(false)
+  keywords        String?
+  metaDescription String?
+  showInSitemap   Boolean              @default(true)
+  headerImage     String?
+  showHeaderImage Boolean              @default(false)
+  navigationItems NavigationMenuItem[]
+  journal         Journal?             @relation(fields: [journalId], references: [id])
+
+  @@unique([journalId, path])
+}
+
+model NavigationMenuItem {
+  id        String               @id @default(cuid())
+  journalId String?
+  label     String
+  url       String?
+  pageId    String?
+  parentId  String?
+  order     Int                  @default(0)
+  type      String               @default("PRIMARY")
+  journal   Journal?             @relation(fields: [journalId], references: [id])
+  page      StaticPage?          @relation(fields: [pageId], references: [id])
+  parent    NavigationMenuItem?  @relation("MenuHierarchy", fields: [parentId], references: [id])
+  children  NavigationMenuItem[] @relation("MenuHierarchy")
+
+  @@index([journalId])
+}
+
+model SiteSetting {
+  key   String  @id
+  value String
+  type  String?
+}
+
+model StageAssignment {
+  id           String          @id @default(cuid())
+  submissionId String
+  userId       String
+  role         Role
+  stageId      SubmissionStage
+  dateAssigned DateTime        @default(now())
+  submission   Submission      @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  user         User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([submissionId, userId, role, stageId])
+}
+
 enum SubmissionStage {
   SUBMISSION
   REVIEW
@@ -23,145 +471,8 @@ enum FileStage {
   REVIEW_ATTACHMENT
   COPYEDITED
   PROOF
-  GALLEY
   OTHER
-}
-
-model Journal {
-  id             String   @id @default(cuid())
-  name           String
-  subdomain      String   @unique // e.g., "jbme"
-  description    String?
-  issn           String?
-  publisher      String?
-  // Extended Masthead Fields
-  initials       String?
-  abbreviation   String?
-  country        String?
-  url            String?
-  onlineIssn     String?
-  printIssn      String?
-  journalSummary String?  @db.Text
-  editorialTeam  String?  @db.Text
-  
-  // Contact Details
-  contactName        String?
-  contactEmail       String?
-  contactPhone       String?
-  contactAffiliation String?
-  contactAddress     String?  @db.Text
-  
-  supportName        String?
-  supportEmail       String?
-  supportPhone       String?
-  
-  // Settings
-  doiPrefix      String?  // e.g. 10.1000
-  enableAiReview Boolean  @default(true)
-  settings       Json?    // OJS-style flexible configuration
-  
-  // Customization & Appearance
-  logoUrl        String?
-  faviconUrl     String?
-  footerContent  String?  @db.Text
-  
-  // Theme & Style
-  primaryColor   String?  @default("#007ab2")
-  accentColor    String?  @default("#005a8e")
-  headingFont    String?  @default("Inter")
-  bodyFont       String?  @default("Inter")
-  
-  // Social Media
-  twitterUrl     String?
-  facebookUrl    String?
-  linkedinUrl    String?
-  instagramUrl   String?
-  
-  themeSettings  Json?    // Specific theme configurations
-  
-  // Relations
-  volumes        Volume[]
-  issues         Issue[]
-  submissions    Submission[]
-  roles          UserJournalRole[]
-  sections       Section[]
-  auditLogs      AuditLog[]
-  announcements  Announcement[]
-  categories     Category[]
-  payments       Payment[]
-  libraryFiles   LibraryFile[]
-  usageStats     UsageStat[]
-  staticPages    StaticPage[]
-  navigationMenus NavigationMenuItem[]
-}
-
-model Announcement {
-  id           String   @id @default(cuid())
-  journalId    String
-  title        String
-  shortDescription String? @db.Text
-  content      String   @db.Text
-  datePosted   DateTime @default(now())
-  dateExpire   DateTime?
-  type         String?  @default("NEWS") // e.g. NEWS, EVENT
-  isPublic     Boolean  @default(true)
-  
-  journal      Journal  @relation(fields: [journalId], references: [id])
-}
-
-model Payment {
-  id           String   @id @default(cuid())
-  journalId    String
-  userId       String
-  amount       Float
-  currency     String   @default("USD")
-  status       String   @default("PENDING") // PENDING, PAID, CANCELLED
-  type         String   // SUBMISSION_FEE, PUBLICATION_FEE
-  gateway      String?  @default("MANUAL")  // MANUAL, PAYPAL, STRIPE
-  transactionId String?
-  description  String?
-  createdAt    DateTime @default(now())
-
-
-  journal      Journal @relation(fields: [journalId], references: [id])
-  user         User    @relation(fields: [userId], references: [id])
-}
-
-model LibraryFile {
-  id           String   @id @default(cuid())
-  journalId    String
-  name         String
-  type         String   // Marketing, Permissions, Reports, Other
-  description  String?  @db.Text
-  fileUrl      String
-  publicAccess Boolean  @default(false)
-  createdAt    DateTime @default(now())
-
-  journal      Journal  @relation(fields: [journalId], references: [id])
-}
-
-model User {
-  id             String   @id @default(cuid())
-  email          String   @unique
-  passwordHash   String
-  fullName       String
-  affiliation    String?
-  country        String?
-  isSiteAdmin    Boolean  @default(false)
-  
-  // A user can have different roles in different journals
-  roles          UserJournalRole[]
-  
-  // Reviews assigned to this user
-  reviews        ReviewAssignment[]
-  
-  // Submissions authored
-  submissions    Submission[]  // As primary contact
-
-  decisionLogs   DecisionLog[]
-  auditLogs      AuditLog[]
-  payments       Payment[]
-  assignedCategories Category[]
+  GALLEY
 }
 
 enum Role {
@@ -170,74 +481,12 @@ enum Role {
   REVIEWER
   AUTHOR
   READER
-}
-
-model UserJournalRole {
-  id        String  @id @default(cuid())
-  userId    String
-  journalId String
-  role      Role
-  
-  user      User    @relation(fields: [userId], references: [id])
-  journal   Journal @relation(fields: [journalId], references: [id])
-  
-  @@unique([userId, journalId, role])
-}
-
-model Volume {
-  id        String   @id @default(cuid())
-  journalId String
-  number    Int      // Volume 1
-  year      Int      // 2024
-  title     String?  // Optional title
-  
-  issues    Issue[]
-  journal   Journal  @relation(fields: [journalId], references: [id])
-}
-
-model Issue {
-  id          String   @id @default(cuid())
-  journalId   String
-  volumeId    String?
-  number      String   // Issue 1 or "Spring"
-  year        Int
-  title       String?  // "Special Issue on AI"
-  isPublished Boolean  @default(false)
-  datePublished DateTime?
-  coverImage  String?
-  
-  journal     Journal  @relation(fields: [journalId], references: [id])
-  volume      Volume?  @relation(fields: [volumeId], references: [id])
-  articles    Submission[] // Only published ones are linked here
-}
-
-model Section {
-  id        String @id @default(cuid())
-  journalId String
-  title     String // "Research Articles", "Case Studies"
-  abbrev    String?
-  
-  journal   Journal @relation(fields: [journalId], references: [id])
-  submissions Submission[]
-}
-
-model Category {
-  id          String   @id @default(cuid())
-  journalId   String
-  parentId    String?
-  name        String
-  path        String
-  description String?  @db.Text
-  image       String?
-  sortOrder   Int      @default(0)
-  sortBy      String   @default("TITLE_ASC") // TITLE_ASC, DATE_DESC, etc.
-  
-  journal     Journal    @relation(fields: [journalId], references: [id])
-  parent      Category?  @relation("CategoryHierarchy", fields: [parentId], references: [id])
-  children    Category[] @relation("CategoryHierarchy")
-  
-  submissions Submission[]
-  editors     User[]     // Editors assigned to this category
+  JOURNAL_MANAGER
+  COPYEDITOR
+  LAYOUT_EDITOR
+  PROOFREADER
+  SECTION_EDITOR
+  PRODUCTION_EDITOR
 }
 
 enum SubmissionStatus {
@@ -246,79 +495,8 @@ enum SubmissionStatus {
   ACCEPTED
   REJECTED
   PUBLISHED
+  REVISIONS_REQUIRED
   ARCHIVED
-}
-
-model Submission {
-  id          String   @id @default(cuid())
-  journalId   String
-  sectionId   String?
-  authorId    String   // Submitter
-  
-  title       String
-  abstract    String   @db.Text
-  language    String   @default("en")
-  
-  status      SubmissionStatus @default(SUBMITTED)
-  stage       SubmissionStage  @default(SUBMISSION)
-  
-  // Versioning for publication
-  issueId     String? // If published
-  doi         String? // Registered DOI
-  
-  // Display Metadata
-  coverImage  String? // Article thumbnail URL
-  pages       String? // e.g. "45-52"
-  authorsJson Json?   // Store ordered list of authors: [{ name, affiliation, country }]
-  
-  // Timestamps
-  dateSubmitted DateTime @default(now())
-  datePublished DateTime?
-  
-  // Relations
-  journal     Journal  @relation(fields: [journalId], references: [id])
-  section     Section? @relation(fields: [sectionId], references: [id])
-  issue       Issue?   @relation(fields: [issueId], references: [id])
-  author      User     @relation(fields: [authorId], references: [id])
-  
-  categories  Category[]
-  
-  reviews     ReviewAssignment[]
-  files       SubmissionFile[]
-  
-  // Metadata for AI matching
-  plagiarismChecks PlagiarismCheck[]
-  keywords    String[] 
-
-  decisionLogs DecisionLog[]
-  auditLogs    AuditLog[]
-  usageStats   UsageStat[]
-}
-
-model ReviewAssignment {
-  id           String @id @default(cuid())
-  submissionId String
-  reviewerId   String
-  
-  status       ReviewStatus @default(PENDING)
-  score        Int?         // 1-5
-  // recommendation Recommendation? -- Removing conflicting enum field
-  comments     String?      @db.Text // Review content
-  
-  dateAssigned DateTime     @default(now())
-  dateResponse DateTime?
-  dateCompleted DateTime?
-
-  // High-Parity OJS fields
-  reviewMethod String @default("DOUBLE_BLIND") // DOUBLE_BLIND, SINGLE_BLIND, OPEN
-  
-  // Structured feedback fields
-  recommendation String?     // e.g. ACCEPT, REVISIONS_REQUIRED, DECLINE
-  commentsForAuthor String? @db.Text
-  commentsForEditor String? @db.Text
-  
-  submission   Submission   @relation(fields: [submissionId], references: [id])
-  reviewer     User         @relation(fields: [reviewerId], references: [id])
 }
 
 enum ReviewStatus {
@@ -336,127 +514,8 @@ enum Recommendation {
   DECLINE
 }
 
-model SubmissionFile {
-  id           String @id @default(cuid())
-  submissionId String
-  type         FileType // MANUSCRIPT, APPENDIX, RECEIPT
-  fileStage    FileStage @default(SUBMISSION)
-  path         String
-  originalName String?
-  mimeType     String?  @default("application/pdf")
-  isHtml       Boolean  @default(false)
-  revision     Int      @default(1)
-  
-  submission   Submission @relation(fields: [submissionId], references: [id])
-  usageStats   UsageStat[]
-}
-
 enum FileType {
   MANUSCRIPT
   APPENDIX
   SUPPLEMENTARY
-}
-
-// Logs and History
-model DecisionLog {
-  id           String   @id @default(cuid())
-  submissionId String
-  editorId     String
-  decision     SubmissionStatus
-  comments     String?  @db.Text
-  createdAt    DateTime @default(now())
-
-  submission   Submission @relation(fields: [submissionId], references: [id])
-  editor       User       @relation(fields: [editorId], references: [id])
-}
-
-model AuditLog {
-  id           String   @id @default(cuid())
-  submissionId String?
-  journalId    String?
-  userId       String?
-  action       String   // e.g. "FILE_UPLOADED", "REVIEWER_ASSIGNED"
-  details      String?  @db.Text
-  createdAt    DateTime @default(now())
-
-  submission   Submission? @relation(fields: [submissionId], references: [id])
-  journal      Journal?    @relation(fields: [journalId], references: [id])
-  user         User?       @relation(fields: [userId], references: [id])
-}
-
-model PlagiarismCheck {
-  id           String @id @default(cuid())
-  submissionId String
-  score        Int
-  provider     String
-  reportUrl    String?
-  createdAt    DateTime @default(now())
-
-  submission   Submission @relation(fields: [submissionId], references: [id])
-}
-
-model UsageStat {
-  id           String   @id @default(cuid())
-  journalId    String
-  submissionId String?
-  fileId       String?
-  type         String   // ABSTRACT_VIEW, FILE_DOWNLOAD
-  ip           String?  // Anonymized in real app
-  date         DateTime @default(now())
-  city         String?
-  country      String?
-
-  journal      Journal     @relation(fields: [journalId], references: [id])
-  submission   Submission? @relation(fields: [submissionId], references: [id])
-  file         SubmissionFile? @relation(fields: [fileId], references: [id])
-}
-
-model StaticPage {
-  id           String   @id @default(cuid())
-  journalId    String
-  path          String   // e.g., "readers", "authors"
-  title         String
-  content       String   @db.Text
-  
-  // SEO Fields
-  metaDescription String?  @db.Text
-  keywords        String?  // Comma separated keywords
-  isNoIndex       Boolean  @default(false)
-  showInSitemap   Boolean  @default(true)
-  
-  // Header Style
-  headerImage     String?  // URL to header background image
-  showHeaderImage Boolean  @default(false)
-  
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
-
-  journal      Journal  @relation(fields: [journalId], references: [id])
-  navigationItems NavigationMenuItem[]
-
-  @@unique([journalId, path])
-}
-
-model NavigationMenuItem {
-  id        String   @id @default(cuid())
-  journalId String
-  label     String
-  url       String?  // Can be a relative path or external URL
-  pageId    String?  // Reference to StaticPage if it's a page link
-  parentId  String?
-  order     Int      @default(0)
-  type      String   @default("PRIMARY") // PRIMARY, FOOTER
-  
-  journal   Journal  @relation(fields: [journalId], references: [id])
-  page      StaticPage? @relation(fields: [pageId], references: [id])
-  parent    NavigationMenuItem? @relation("MenuHierarchy", fields: [parentId], references: [id])
-  children  NavigationMenuItem[] @relation("MenuHierarchy")
-
-  @@index([journalId])
-}
-
-model SiteSetting {
-  key   String @id
-  value String @db.Text
-  type  String?
 }

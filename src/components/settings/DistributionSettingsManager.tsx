@@ -1,131 +1,219 @@
 "use client";
 
 import { useState } from "react";
-import { Save, CreditCard, Shield } from "lucide-react";
+import { Save, CreditCard, Shield, Info, ExternalLink } from "lucide-react";
 
 export default function DistributionSettingsManager() {
-  const [activeTab, setActiveTab] = useState("license");
+  const [activeTab, setActiveTab] = useState("indexing");
+  const [customTags, setCustomTags] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  const tabs = [
+    { id: 'license', label: 'License' },
+    { id: 'indexing', label: 'Indexing' },
+    { id: 'payments', label: 'Payments' },
+    { id: 'archiving', label: 'Archiving' }
+  ];
+
+  const handleSave = async () => {
+    setSaving(true);
+    // Simulate save
+    await new Promise(resolve => setTimeout(resolve, 800));
+    setSaving(false);
+    alert("Distribution settings saved successfully.");
+  };
 
   return (
-    <div className="ojs-box bg-white overflow-hidden">
-      <div className="ojs-box-header flex gap-6 px-6 bg-slate-50 border-b border-slate-200">
-         {['license', 'indexing', 'payments', 'archiving'].map(tab => (
-           <button 
-             key={tab}
-             onClick={() => setActiveTab(tab)}
-             className={`py-3 text-[10px] font-black uppercase tracking-widest border-b-2 transition-all ${activeTab === tab ? 'border-[#007ab2] text-[#007ab2]' : 'border-transparent text-slate-400 hover:text-slate-600'}`}
-           >
-              {tab}
-           </button>
-         ))}
+    <div className="bg-white rounded-xl shadow-sm border border-slate-200/60 overflow-hidden transition-all duration-300">
+      {/* Tabs Header */}
+      <div className="flex justify-start gap-10 px-8 border-b border-slate-100 bg-slate-50/50">
+        {tabs.map((tab) => (
+          <button
+            key={tab.id}
+            onClick={() => setActiveTab(tab.id)}
+            className={`py-3 text-[11px] font-black uppercase tracking-[0.15em] transition-all relative ${
+              activeTab === tab.id
+                ? "text-[#007ab2]"
+                : "text-slate-400 hover:text-slate-600"
+            }`}
+          >
+            {tab.label}
+            {activeTab === tab.id && (
+              <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-12 h-[3px] bg-[#007ab2] rounded-t-full" />
+            )}
+          </button>
+        ))}
       </div>
 
-      <div className="p-8">
-         {activeTab === "license" && (
-           <div className="space-y-8 max-w-3xl">
-              <div className="bg-slate-50 border border-slate-200 p-4 border-l-4 border-l-[#007ab2] flex gap-3">
-                 <Shield className="w-4 h-4 text-[#007ab2] shrink-0 mt-0.5" />
-                 <p className="text-[11px] font-bold text-slate-600 uppercase tracking-tight">Permissions and licensing guidelines for published content.</p>
+      <div className="p-7">
+        <div className="min-h-[240px]">
+          {activeTab === "license" && (
+            <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-500">
+              <div className="bg-blue-50/50 border border-blue-100 p-5 rounded-lg flex gap-4">
+                <Shield className="w-5 h-5 text-[#007ab2] shrink-0" />
+                <div>
+                  <h4 className="text-[12px] font-bold text-slate-800 uppercase tracking-tight">Licensing Guidelines</h4>
+                  <p className="text-[12px] text-slate-500 mt-1 leading-relaxed">
+                    Set the default copyright and licensing terms for all published content in this journal.
+                  </p>
+                </div>
               </div>
 
-              <div className="space-y-2">
-                 <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Copyright Holder</label>
-                 <select className="ojs-input font-bold">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-10">
+                <div className="space-y-3">
+                  <label className="text-[10px] font-black text-slate-500 uppercase tracking-[0.1em]">Copyright Holder</label>
+                  <select className="ojs-input font-bold bg-slate-50 border-slate-200 focus:bg-white transition-all">
                     <option>Author</option>
                     <option>Journal</option>
                     <option>Publisher</option>
-                 </select>
+                  </select>
+                </div>
+
+                <div className="space-y-3">
+                  <label className="text-[10px] font-black text-slate-500 uppercase tracking-[0.1em]">Copyright Year</label>
+                  <select className="ojs-input font-bold bg-slate-50 border-slate-200 focus:bg-white transition-all">
+                    <option>Year of Publication</option>
+                    <option>Year of Submission</option>
+                  </select>
+                </div>
               </div>
 
-              <div className="space-y-2">
-                 <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest">License URL</label>
-                 <input 
-                    type="text" 
-                    className="ojs-input font-mono"
-                    defaultValue="http://creativecommons.org/licenses/by/4.0/"
-                 />
-                 <p className="text-[9px] text-slate-400 italic font-bold">Recommended: Creative Commons Attribution 4.0 International</p>
+              <div className="space-y-3">
+                <div className="flex justify-between items-center">
+                  <label className="text-[10px] font-black text-slate-500 uppercase tracking-[0.1em]">License URL</label>
+                  <a href="#" className="text-[10px] font-bold text-[#007ab2] flex items-center gap-1 hover:underline">
+                    View Licenses <ExternalLink className="w-3 h-3" />
+                  </a>
+                </div>
+                <input
+                  type="text"
+                  className="ojs-input font-mono bg-slate-50 border-slate-200 focus:bg-white transition-all"
+                  defaultValue="http://creativecommons.org/licenses/by/4.0/"
+                />
+                <p className="text-[11px] text-slate-400 italic">
+                  Recommended: <span className="text-slate-600 font-semibold">Creative Commons Attribution 4.0 International</span>
+                </p>
               </div>
-           </div>
-         )}
-
-         {activeTab === "indexing" && (
-            <div className="space-y-6 max-w-3xl">
-               <div className="space-y-2">
-                  <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Search Engine Indexing</label>
-                  <textarea 
-                    rows={4}
-                    className="ojs-input"
-                    placeholder="Custom tags for search engines (meta tags)..."
-                  />
-               </div>
-
-               <div className="space-y-4">
-                  <h4 className="text-[11px] font-black text-slate-800 uppercase tracking-widest border-b border-slate-100 pb-2">OAI-PMH Harvest</h4>
-                  <div className="flex items-center justify-between p-4 bg-slate-50 border border-slate-200">
-                     <div>
-                        <div className="text-[10px] font-black text-slate-800 uppercase">Endpoint Status</div>
-                        <div className="text-[9px] text-emerald-600 font-bold uppercase tracking-tight">Active & Synchronized</div>
-                     </div>
-                     <code className="text-[10px] font-mono bg-white px-2 py-1 border border-slate-200">/oai</code>
-                  </div>
-               </div>
             </div>
-         )}
+          )}
 
-         {activeTab === "payments" && (
-            <div className="space-y-8 max-w-3xl">
-               <div className="grid grid-cols-2 gap-8">
-                  <div className="space-y-2">
-                     <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Currency</label>
-                     <select className="ojs-input font-bold">
-                        <option>USD ($)</option>
-                        <option>EUR (€)</option>
-                        <option>GBP (£)</option>
-                     </select>
-                  </div>
-                  <div className="space-y-2">
-                     <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Payment Method</label>
-                     <select className="ojs-input font-bold">
-                        <option>Manual / Bank Wire</option>
-                        <option>PayPal</option>
-                        <option>Stripe (Connected)</option>
-                     </select>
-                  </div>
-               </div>
+          {activeTab === "indexing" && (
+            <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-500">
+              <div className="space-y-4">
+                <label className="text-[10px] font-black text-slate-800 uppercase tracking-[0.1em]">Search Engine Indexing</label>
+                <textarea
+                  rows={5}
+                  value={customTags}
+                  onChange={(e) => setCustomTags(e.target.value)}
+                  className="ojs-input min-h-[120px] resize-none border-slate-200 bg-slate-50/30 focus:bg-white focus:ring-2 focus:ring-blue-50 transition-all placeholder:text-slate-300"
+                  placeholder="Custom tags for search engines (meta tags)..."
+                />
+              </div>
 
-               <div className="p-4 bg-slate-50 border border-slate-200 flex gap-4">
-                  <CreditCard className="w-4 h-4 text-[#007ab2] mt-0.5" />
-                  <div className="text-[11px] font-bold text-slate-600">
-                    <p className="text-slate-800 font-black uppercase tracking-widest mb-1">Fee Configuration</p>
-                    <p className="opacity-70 uppercase tracking-tighter">Article Processing Charges (APC) and Publication Fees are managed here.</p>
+              <div className="pt-4 space-y-4">
+                <label className="text-[10px] font-black text-slate-800 uppercase tracking-[0.1em]">OAI-PMH Harvest</label>
+                <div className="flex items-center justify-between p-6 rounded-xl bg-slate-50/50 border border-slate-100 hover:border-slate-200 transition-all group">
+                  <div className="flex items-center gap-4">
+                    <div className="w-10 h-10 rounded-full bg-emerald-50 flex items-center justify-center">
+                       <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
+                    </div>
+                    <div>
+                      <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-0.5">Endpoint Status</div>
+                      <div className="text-[12px] text-emerald-600 font-black uppercase tracking-tight flex items-center gap-1.5">
+                        Active & Synchronized
+                      </div>
+                    </div>
                   </div>
-               </div>
+                  <div className="flex items-center gap-2">
+                    <code className="text-[11px] font-mono bg-white px-3 py-1.5 rounded-lg border border-slate-200 text-slate-600 shadow-sm group-hover:shadow-md transition-all">
+                      /oai
+                    </code>
+                  </div>
+                </div>
+              </div>
             </div>
-         )}
+          )}
 
-         {activeTab === "archiving" && (
-            <div className="space-y-6 max-w-3xl">
-               <h4 className="text-[11px] font-black text-slate-800 uppercase tracking-widest border-b border-slate-100 pb-2">Long-term Preservation</h4>
-               <div className="space-y-4">
-                  {['LOCKSS', 'CLOCKSS', 'PKP PN'].map(service => (
-                     <label key={service} className="flex items-center justify-between p-4 border border-slate-100 hover:bg-slate-50 cursor-pointer group">
-                        <div className="flex items-center gap-3">
-                           <input type="checkbox" className="w-3.5 h-3.5 border-slate-300 rounded-sm text-[#007ab2] focus:ring-[#007ab2]" />
-                           <span className="text-[11px] font-black text-slate-700 group-hover:text-[#007ab2] transition-colors">{service} Network</span>
-                        </div>
-                        <span className="text-[9px] font-black text-slate-300 uppercase tracking-widest">Not Enabled</span>
-                     </label>
-                  ))}
-               </div>
+          {activeTab === "payments" && (
+            <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-500">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="space-y-3">
+                  <label className="text-[10px] font-black text-slate-500 uppercase tracking-[0.1em]">Currency</label>
+                  <select className="ojs-input font-bold bg-slate-50 border-slate-200">
+                    <option>USD ($)</option>
+                    <option>EUR (€)</option>
+                    <option>GBP (£)</option>
+                  </select>
+                </div>
+                <div className="space-y-3">
+                  <label className="text-[10px] font-black text-slate-500 uppercase tracking-[0.1em]">Payment Method</label>
+                  <select className="ojs-input font-bold bg-slate-50 border-slate-200">
+                    <option>Manual / Bank Wire</option>
+                    <option>PayPal</option>
+                    <option>Stripe (Connected)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="p-6 rounded-xl bg-slate-50/50 border border-slate-100 flex gap-5 items-start">
+                <div className="w-10 h-10 rounded-lg bg-blue-100 flex items-center justify-center shrink-0">
+                  <CreditCard className="w-5 h-5 text-[#007ab2]" />
+                </div>
+                <div className="space-y-1">
+                  <p className="text-[12px] text-slate-800 font-black uppercase tracking-widest">Fee Configuration</p>
+                  <p className="text-[12px] text-slate-500 leading-relaxed">
+                    Manage Article Processing Charges (APC), Publication Fees, and Member Subscriptions. 
+                    Institutional payments can also be configured here.
+                  </p>
+                </div>
+              </div>
             </div>
-         )}
+          )}
 
-         <div className="pt-8 border-t border-slate-100 flex justify-end">
-            <button className="ojs-btn ojs-btn-primary flex items-center gap-2">
-               <Save className="w-3.5 h-3.5" /> Save Distribution Configuration
-            </button>
-         </div>
+          {activeTab === "archiving" && (
+            <div className="space-y-8 animate-in fade-in slide-in-from-bottom-2 duration-500">
+              <div className="flex items-center gap-3 border-b border-slate-100 pb-4">
+                <div className="w-8 h-8 rounded-lg bg-orange-100 flex items-center justify-center">
+                  <Info className="w-4 h-4 text-orange-600" />
+                </div>
+                <div>
+                  <h4 className="text-[11px] font-black text-slate-800 uppercase tracking-widest">Long-term Preservation</h4>
+                  <p className="text-[11px] text-slate-500 mt-0.5">Enable digital archiving services to ensure long-term accessibility.</p>
+                </div>
+              </div>
+              
+              <div className="grid grid-cols-1 gap-4">
+                {['LOCKSS', 'CLOCKSS', 'PKP PN'].map(service => (
+                  <label key={service} className="flex items-center justify-between p-5 rounded-xl border border-slate-100 hover:border-[#007ab2]/30 hover:bg-blue-50/10 cursor-pointer group transition-all">
+                    <div className="flex items-center gap-4">
+                      <div className="w-5 h-5 border-2 border-slate-200 rounded flex items-center justify-center group-hover:border-[#007ab2] transition-all">
+                        <input type="checkbox" className="hidden" />
+                      </div>
+                      <span className="text-[12px] font-bold text-slate-700 group-hover:text-[#007ab2] transition-colors">{service} Network</span>
+                    </div>
+                    <span className="text-[10px] font-black text-slate-300 uppercase tracking-widest group-hover:text-slate-400 transition-all">Status: Not Enabled</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Action Button */}
+        <div className="mt-8 flex justify-end">
+          <button
+            onClick={handleSave}
+            disabled={saving}
+            className={`ojs-btn ojs-btn-primary px-8 py-3.5 flex items-center gap-3 shadow-lg shadow-blue-100 transition-all hover:scale-[1.02] active:scale-[0.98] ${saving ? 'opacity-80' : ''}`}
+          >
+            {saving ? (
+              <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+            ) : (
+              <Save className="w-4 h-4" />
+            )}
+            <span className="text-[11px] font-black uppercase tracking-[0.1em]">Save Distribution Configuration</span>
+          </button>
+        </div>
       </div>
     </div>
   );
