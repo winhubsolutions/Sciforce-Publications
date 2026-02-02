@@ -9,6 +9,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { unlink } from "fs/promises";
 import { revalidatePath } from "next/cache";
 import { put, del } from "@vercel/blob";
+import { uploadToS3, deleteFromS3, getKeyFromUrl, bucketName as s3BucketName } from "@/lib/s3";
 
 export async function deleteSubmissionFile(fileId: string, submissionId: string) {
   const user = await getCurrentUser();
@@ -28,11 +29,21 @@ export async function deleteSubmissionFile(fileId: string, submissionId: string)
 
   // 3. Delete from Storage
   // Check if it's a Vercel Blob URL (starts with http/https) or local path
-  if (fileRecord.path.startsWith("http")) {
+  if (fileRecord.path.includes("vercel-storage.com")) {
       try {
           await del(fileRecord.path);
       } catch (e) {
           console.error("Failed to delete file from Vercel Blob:", e);
+      }
+  } else if (fileRecord.path.includes("amazonaws.com")) {
+      // S3 Deletion
+      const key = getKeyFromUrl(fileRecord.path);
+      if (key) {
+          try {
+              await deleteFromS3(key);
+          } catch (e) {
+               console.error("Failed to delete form S3:", e);
+          }
       }
   } else if (fileRecord.path.startsWith("/uploads")) {
      // Local deletion
@@ -140,11 +151,19 @@ export async function uploadIssueGalley(formData: FormData) {
   const filename = `${timestamp}-${file.name.replace(/\s/g, "-")}`;
   let publicUrl = "";
 
-  if (process.env.BLOB_READ_WRITE_TOKEN) {
+  if (s3BucketName) {
+       const key = `issues/${filename}`;
+       publicUrl = await uploadToS3(file, key);
+  } else if (process.env.BLOB_READ_WRITE_TOKEN) {
       // Use Vercel Blob
       const blob = await put(`issues/${filename}`, file, { access: 'public' });
       publicUrl = blob.url;
   } else {
+      // Check for Vercel environment to prevent crash
+      if (process.env.VERCEL || process.cwd().startsWith('/var/task')) {
+           throw new Error("Storage Error: You are running on Vercel but have not configured AWS S3 or Vercel Blob. Local storage is read-only in this environment.");
+      }
+
       // Local Fallback
       const bytes = await file.arrayBuffer();
       const buffer = Buffer.from(bytes);
@@ -177,13 +196,21 @@ export async function uploadSubmissionFile(formData: FormData) {
     const filename = `${submissionId}-${component}-${timestamp}-${file.name.replace(/\s/g, "-")}`;
     let publicUrl = "";
 
-    if (process.env.BLOB_READ_WRITE_TOKEN) {
+    if (s3BucketName) {
+        const key = `submissions/${submissionId}/${filename}`;
+        publicUrl = await uploadToS3(file, key);
+    } else if (process.env.BLOB_READ_WRITE_TOKEN) {
         // Use Vercel Blob
         const blob = await put(`submissions/${submissionId}/${filename}`, file, {
           access: 'public',
         });
         publicUrl = blob.url;
     } else {
+        // Check for Vercel environment
+        if (process.env.VERCEL || process.cwd().startsWith('/var/task')) {
+             throw new Error("Storage Error: You are running on Vercel but have not configured AWS S3 or Vercel Blob. Local storage is read-only.");
+        }
+
         // Local fallback
         const bytes = await file.arrayBuffer();
         const buffer = Buffer.from(bytes);
@@ -249,12 +276,20 @@ export async function uploadGalleyFile(formData: FormData) {
     const filename = `galley-${submissionId}-${timestamp}-${file.name.replace(/\s/g, "-")}`;
     let publicUrl = "";
 
-    if (process.env.BLOB_READ_WRITE_TOKEN) {
+    if (s3BucketName) {
+        const key = `submissions/${submissionId}/galleys/${filename}`;
+        publicUrl = await uploadToS3(file, key);
+    } else if (process.env.BLOB_READ_WRITE_TOKEN) {
         const blob = await put(`submissions/${submissionId}/galleys/${filename}`, file, {
           access: 'public',
         });
         publicUrl = blob.url;
     } else {
+        // Check for Vercel environment
+        if (process.env.VERCEL || process.cwd().startsWith('/var/task')) {
+             throw new Error("Storage Error: You are running on Vercel but have not configured AWS S3 or Vercel Blob.");
+        }
+
         const bytes = await file.arrayBuffer();
         const buffer = Buffer.from(bytes);
         const uploadDir = path.join(process.cwd(), "public", "uploads", "submissions", submissionId, "galleys");
@@ -307,10 +342,18 @@ export async function uploadLibraryFile(formData: FormData) {
   const filename = `${timestamp}-${file.name.replace(/\s/g, "-")}`;
   let publicUrl = "";
 
-  if (process.env.BLOB_READ_WRITE_TOKEN) {
+  if (s3BucketName) {
+      const key = `library/${journalId}/${filename}`;
+      publicUrl = await uploadToS3(file, key);
+  } else if (process.env.BLOB_READ_WRITE_TOKEN) {
      const blob = await put(`library/${journalId}/${filename}`, file, { access: 'public' });
      publicUrl = blob.url;
   } else {
+     // Check for Vercel environment
+     if (process.env.VERCEL || process.cwd().startsWith('/var/task')) {
+          throw new Error("Storage Error: Vercel environment detected without S3 or Blob storage configured.");
+     }
+
      const bytes = await file.arrayBuffer();
      const buffer = Buffer.from(bytes);
 
@@ -346,10 +389,18 @@ export async function uploadBrandingFile(formData: FormData) {
   const filename = `${type}-${timestamp}.${extension}`;
   let publicUrl = "";
 
-  if (process.env.BLOB_READ_WRITE_TOKEN) {
+  if (s3BucketName) {
+       const key = `branding/${folderName}/${filename}`;
+       publicUrl = await uploadToS3(file, key);
+  } else if (process.env.BLOB_READ_WRITE_TOKEN) {
       const blob = await put(`branding/${folderName}/${filename}`, file, { access: 'public' });
       publicUrl = blob.url;
   } else {
+      // Check for Vercel environment
+      if (process.env.VERCEL || process.cwd().startsWith('/var/task')) {
+           throw new Error("Storage Error: Local storage is read-only on Vercel. Configure AWS S3 or Vercel Blob.");
+      }
+
       const bytes = await file.arrayBuffer();
       const buffer = Buffer.from(bytes);
 
