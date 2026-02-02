@@ -5,7 +5,7 @@ const nextConfig: NextConfig = {
   experimental: {
     // @ts-expect-error - outputFileTracingExcludes is valid but missing from types
     outputFileTracingExcludes: {
-      "*": ["ojs-3.3.0-22/**/*", "./ojs-3.3.0-22/**/*", "**/*.sql", "*.sql"],
+      "*": [ "**/*.sql", "*.sql"],
     },
   },
   images: {
