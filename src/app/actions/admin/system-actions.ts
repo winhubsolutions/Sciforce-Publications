@@ -5,6 +5,7 @@ import { ensureSuperAdmin } from "@/lib/auth";
 import { revalidatePath } from "next/cache";
 import { exec } from "child_process";
 import { promisify } from "util";
+import os from "os";
 import path from "path";
 import fs from "fs/promises";
 import { existsSync, statSync } from "fs";
@@ -27,7 +28,10 @@ export async function createDatabaseBackup() {
   try {
     const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
     const filename = `backup-${timestamp}.sql`;
-    const backupDir = path.join(process.cwd(), "backups");
+    
+    // Detect Serverless environment (e.g., Vercel)
+    const isServerless = process.cwd().startsWith('/var/task') || process.env.VERCEL;
+    const backupDir = isServerless ? os.tmpdir() : path.join(process.cwd(), "backups");
     
     if (!existsSync(backupDir)) {
       await fs.mkdir(backupDir, { recursive: true });
@@ -395,7 +399,12 @@ export async function testStoragePermissions() {
             try {
                 await fs.mkdir(absoluteRoot, { recursive: true });
             } catch (mkdirErr: any) {
-                results.error = `Could not create upload directory: ${mkdirErr.message}`;
+                // Check for Vercel/Serverless environment indicators
+                if (absoluteRoot.startsWith('/var/task') || mkdirErr.code === 'EROFS' || mkdirErr.code === 'EACCES') {
+                     results.error = `Local storage is read-only in this environment (e.g., Vercel). Please configure an external storage provider like AWS S3 or select a writable path (e.g., /tmp for temporary testing). Error: ${mkdirErr.message}`;
+                } else {
+                     results.error = `Could not create upload directory: ${mkdirErr.message}`;
+                }
                 return results;
             }
         }
@@ -452,11 +461,23 @@ export async function uploadTestFileAction(formData: FormData) {
     const file = formData.get("file") as File;
     if (!file) return { success: false, error: "No file provided" };
 
-    const rootPath = process.env.LOCAL_STORAGE_PATH || path.join(process.cwd(), "public", "uploads");
+    // Detect Serverless/Vercel
+    const isServerless = process.cwd().startsWith('/var/task') || process.env.VERCEL;
+    
+    // Determine path
+    let rootPath = process.env.LOCAL_STORAGE_PATH;
+    if (!rootPath) {
+         rootPath = isServerless ? path.join(os.tmpdir(), "uploads") : path.join(process.cwd(), "public", "uploads");
+    }
+
     const absoluteRoot = path.resolve(rootPath);
     
     if (!existsSync(absoluteRoot)) {
-        await fs.mkdir(absoluteRoot, { recursive: true });
+        try {
+            await fs.mkdir(absoluteRoot, { recursive: true });
+        } catch (e: any) {
+             return { success: false, error: `Failed to create upload directory (${absoluteRoot}): ${e.message}. On Vercel, local storage is read-only.` };
+        }
     }
 
     // Sanitize filename to prevent directory traversal
