@@ -1,5 +1,5 @@
 
-import { S3Client } from "@aws-sdk/client-s3";
+import { S3Client, DeleteObjectCommand } from "@aws-sdk/client-s3";
 import { Upload } from "@aws-sdk/lib-storage";
 
 // Initialize S3 Client
@@ -40,8 +40,6 @@ export async function uploadToS3(file: File, key: string): Promise<string> {
 
     await upload.done();
 
-    // Construct public URL
-    // Default format: https://bucket-name.s3.region.amazonaws.com/key
     const region = process.env.AWS_REGION || "us-east-1";
     return `https://${bucketName}.s3.${region}.amazonaws.com/${key}`;
 }
@@ -51,13 +49,13 @@ export async function uploadToS3(file: File, key: string): Promise<string> {
  * @param key The path/filename in the bucket
  */
 export async function deleteFromS3(key: string): Promise<void> {
-    if (!bucketName) return; // Silent fail if not configured, or throw
+    if (!bucketName) return; 
 
     try {
-        await s3Client.deleteObject({
+        await s3Client.send(new DeleteObjectCommand({
             Bucket: bucketName,
             Key: key,
-        });
+        }));
     } catch (error) {
         console.error("Error deleting from S3:", error);
         throw error;

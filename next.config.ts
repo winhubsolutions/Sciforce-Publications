@@ -2,11 +2,8 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   serverExternalPackages: ["@prisma/client", "canvas"],
-  experimental: {
-    // @ts-expect-error - outputFileTracingExcludes is valid but missing from types
-    outputFileTracingExcludes: {
-      "*": [ "**/*.sql", "*.sql"],
-    },
+  outputFileTracingExcludes: {
+    "*": [ "**/*.sql", "*.sql"],
   },
   images: {
     remotePatterns: [
