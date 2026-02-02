@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { recordDecision, DecisionType } from "@/app/actions/decision-actions";
 import { SubmissionStage } from "@prisma/client";
+import { getAndPopulateTemplate } from "@/app/actions/email-actions";
 
 interface RecordDecisionModalProps {
   submissionId: string;
@@ -10,12 +11,64 @@ interface RecordDecisionModalProps {
   onClose: () => void;
   stage: SubmissionStage;
   round?: number;
+  // For email templates
+  submissionTitle?: string;
+  authorName?: string;
+  journalId?: string;
+  journalName?: string;
 }
 
-export default function RecordDecisionModal({ submissionId, isOpen, onClose, stage, round = 1 }: RecordDecisionModalProps) {
+export default function RecordDecisionModal({ 
+  submissionId, 
+  isOpen, 
+  onClose, 
+  stage, 
+  round = 1,
+  submissionTitle,
+  authorName,
+  journalId,
+  journalName
+}: RecordDecisionModalProps) {
   const [decision, setDecision] = useState<DecisionType | "">("");
   const [comments, setComments] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [loadingTemplate, setLoadingTemplate] = useState(false);
+
+  useEffect(() => {
+    if (!decision || !journalId) return;
+
+    const templateKeys: Record<string, string> = {
+        "ACCEPT_SUBMISSION": "DECISION_ACCEPT",
+        "REVISIONS_REQUIRED": "DECISION_REVISIONS",
+        "RESUBMIT_FOR_REVIEW": "DECISION_RESUBMIT",
+        "DECLINE_SUBMISSION": "DECISION_DECLINE",
+        "SEND_TO_REVIEW": "SUBMISSION_ACK" 
+    };
+
+    const key = templateKeys[decision];
+    if (!key) return;
+
+    async function loadTemplate() {
+        setLoadingTemplate(true);
+        try {
+            const data = await getAndPopulateTemplate(journalId!, key, {
+                submissionTitle: submissionTitle || "Manuscript",
+                authorName: authorName || "Author",
+                journalName: journalName || "the journal",
+                editorName: "the Editor" 
+            });
+            if (data) {
+                setComments(data.body);
+            }
+        } catch (err) {
+            console.error("Failed to load template:", err);
+        } finally {
+            setLoadingTemplate(false);
+        }
+    }
+
+    loadTemplate();
+  }, [decision, journalId, submissionTitle, authorName, journalName]);
 
   if (!isOpen) return null;
 
@@ -79,14 +132,22 @@ export default function RecordDecisionModal({ submissionId, isOpen, onClose, sta
           </div>
 
           <div className="space-y-3">
-             <label className="ojs-section-label">Email Content to Author</label>
-             <textarea 
-                rows={10}
-                value={comments}
-                onChange={e => setComments(e.target.value)}
-                className="ojs-input min-h-[200px]"
-                placeholder="Enter editorial justification and required revisions..."
-             />
+             <div className="flex items-center justify-between">
+                <label className="ojs-section-label">Email Content to Author</label>
+                {loadingTemplate && (
+                    <span className="text-[10px] font-bold text-[#007ab2] animate-pulse uppercase tracking-widest">Loading template...</span>
+                )}
+             </div>
+             <div className="relative">
+                <textarea 
+                    rows={10}
+                    value={comments}
+                    onChange={e => setComments(e.target.value)}
+                    className={`ojs-input min-h-[200px] ${loadingTemplate ? 'opacity-50 cursor-wait' : ''}`}
+                    placeholder="Enter editorial justification and required revisions..."
+                    disabled={loadingTemplate}
+                />
+             </div>
              <p className="text-[11px] text-[#999] font-bold italic uppercase tracking-tight">This message will be sent to authors upon confirmation.</p>
           </div>
         </div>

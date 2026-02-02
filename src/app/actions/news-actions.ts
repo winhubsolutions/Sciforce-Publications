@@ -2,6 +2,7 @@
 
 import prisma from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import { sendEmail } from "@/lib/email";
 
 export async function getAnnouncements(journalId: string) {
   return prisma.announcement.findMany({
@@ -15,9 +16,10 @@ export async function createAnnouncement(journalId: string, data: {
   content: string, 
   shortDescription?: string, 
   dateExpire?: Date, 
-  isPublic: boolean 
+  isPublic: boolean,
+  sendEmail?: boolean
 }) {
-  await prisma.announcement.create({
+  const announcement = await prisma.announcement.create({
     data: {
       journalId,
       title: data.title,
@@ -28,7 +30,33 @@ export async function createAnnouncement(journalId: string, data: {
     }
   });
 
+  if (data.sendEmail) {
+    try {
+      const users = await prisma.user.findMany({
+        where: {
+          roles: {
+            some: { journalId }
+          }
+        },
+        select: { email: true }
+      });
+
+      const emails = users.map(u => u.email).filter(Boolean) as string[];
+
+      if (emails.length > 0) {
+        await sendEmail({
+          to: emails,
+          subject: `New Announcement: ${data.title}`,
+          text: `${data.shortDescription || ""}\n\n${data.content}`,
+        });
+      }
+    } catch (error) {
+      console.error("Failed to send announcement email broadcast:", error);
+    }
+  }
+
   revalidatePath(`/dashboard/editor/announcements`);
+  return announcement;
 }
 
 export async function updateAnnouncement(id: string, data: { 

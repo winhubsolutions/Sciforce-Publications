@@ -1,5 +1,7 @@
 "use server";
 
+/* eslint-disable @typescript-eslint/no-explicit-any */
+
 import prisma from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 
@@ -124,4 +126,32 @@ export async function updateJournalAccessSettings(journalId: string, accessSetti
 
   revalidatePath(`/dashboard/editor/users`);
   return { success: true };
+}
+export async function updateJournalWorkflow(journalId: string, data: {
+  authorGuidelines?: string,
+  submissionChecklist?: string[],
+  reviewerInstructions?: string
+}) {
+  await (prisma.journal as any).update({
+    where: { id: journalId },
+    data: {
+      authorGuidelines: data.authorGuidelines,
+      submissionChecklist: data.submissionChecklist,
+      reviewerInstructions: data.reviewerInstructions
+    }
+  });
+
+  revalidatePath(`/dashboard/editor/settings/workflow`);
+  return { success: true };
+}
+
+export async function getJournalWorkflowSettings(journalId: string) {
+  return (prisma.journal as any).findUnique({
+    where: { id: journalId },
+    select: {
+      authorGuidelines: true,
+      submissionChecklist: true,
+      reviewerInstructions: true
+    }
+  });
 }

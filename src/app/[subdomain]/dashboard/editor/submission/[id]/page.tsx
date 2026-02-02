@@ -1,6 +1,8 @@
 import { getJournalBySubdomain } from "@/lib/journal";
 import prisma from "@/lib/prisma";
 import { notFound } from "next/navigation";
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import SubmissionWorkflowTabs from "@/components/workflow/SubmissionWorkflowTabs";
 import WorkflowHeader from "@/components/workflow/WorkflowHeader";
 
@@ -19,7 +21,13 @@ export default async function SubmissionDetailPage({
     include: {
       author: true,
       reviews: {
-        include: { reviewer: true }
+        include: { 
+          reviewer: true,
+          formResponses: true,
+          reviewForm: {
+            include: { elements: true }
+          }
+        }
       },
       files: true,
       reviewRounds: true,
@@ -56,7 +64,8 @@ export default async function SubmissionDetailPage({
       auditLogs: {
         include: { user: true },
         orderBy: { createdAt: 'desc' }
-      }
+      },
+      payments: true
     }
   });
 
@@ -75,19 +84,20 @@ export default async function SubmissionDetailPage({
 
   return (
     <div className="min-h-screen bg-[#e8eced] -m-4 md:-m-6 selection:bg-[#007ab2]/10">
-      <WorkflowHeader submission={submission} />
+      <WorkflowHeader submission={submission as any} />
 
       <div className="mx-10 mb-12">
         <SubmissionWorkflowTabs 
           submission={{
-            ...submission,
+            ...(submission as any),
             status: submission.status as string,
             stage: submission.stage as string,
-            files: submission.files.map(f => ({ ...f, type: f.type || '' })),
-            reviewRounds: submission.reviewRounds.map(r => ({ ...r, status: r.status?.toString() || null }))
+            files: (submission as any).files?.map((f: any) => ({ ...f, type: f.type || '' })) || [],
+            reviewRounds: (submission as any).reviewRounds?.map((r: any) => ({ ...r, status: r.status?.toString() || null })) || []
           }} 
           issues={issues}
           sections={sections}
+          apcSettings={journal.settings as any}
         />
       </div>
     </div>

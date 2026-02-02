@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { signOut, useSession } from "next-auth/react";
+import { getRootDomain } from "@/lib/domain-utils";
 import { 
   FileText, 
   Layers, 
@@ -56,16 +57,7 @@ export default function EditorialSidebar({ journalName, journalId }: { journalNa
       </div>
 
       <nav className="flex-1 overflow-y-auto pt-2">
-        <div className="space-y-0.5 mb-4">
-           <SidebarLink 
-             onClick={closeMobileMenu} 
-             active={false} 
-             href={`/`} 
-             label="View Site" 
-             icon={<Globe className="w-4 h-4" />} 
-             target="_blank"
-           />
-        </div>
+        
 
         {isAuthorView ? (
           <div className="space-y-0.5">
@@ -82,6 +74,7 @@ export default function EditorialSidebar({ journalName, journalId }: { journalNa
 
               <SidebarLink onClick={closeMobileMenu} active={isActive(`/dashboard/editor/settings/journal?tab=doi`)} href={`/dashboard/editor/settings/journal?tab=doi`} label="DOIs" icon={<Fingerprint className="w-4 h-4" />} />
               <SidebarLink onClick={closeMobileMenu} active={isActive(`/dashboard/editor/institutions`)} href={`/dashboard/editor/institutions`} label="Institutions" icon={<Landmark className="w-4 h-4" />} />
+              <SidebarLink onClick={closeMobileMenu} active={isActive(`/dashboard/editor/subscriptions`)} href={`/dashboard/editor/subscriptions`} label="Subscriptions" icon={<Users className="w-4 h-4" />} />
               {hasAdminAccess && (
                   <SidebarLink onClick={closeMobileMenu} active={isActive(`/dashboard/editor/payments`)} href={`/dashboard/editor/payments`} label="Payments" icon={<CreditCard className="w-4 h-4" />} />
               )}

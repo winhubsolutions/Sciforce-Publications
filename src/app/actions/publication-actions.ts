@@ -3,6 +3,15 @@
 import prisma from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 
+export interface Author {
+  name: string;
+  email: string;
+  role: string;
+  primary?: boolean;
+  affiliation?: string;
+  country?: string;
+}
+
 export async function getPublishedIssues(journalId: string) {
   return prisma.issue.findMany({
     where: { journalId },
@@ -65,7 +74,7 @@ export async function updatePublicationMetadata(submissionId: string, data: {
   status?: "PUBLISHED" | "SCHEDULED" | "UNSCHEDULED";
 }) {
   try {
-    const updateData: any = {};
+    const updateData: Record<string, unknown> = {};
     if (data.issueId !== undefined) updateData.issueId = data.issueId;
     if (data.sectionId !== undefined) updateData.sectionId = data.sectionId;
     if (data.pages !== undefined) updateData.pages = data.pages;
@@ -103,12 +112,12 @@ export async function updatePublicationMetadata(submissionId: string, data: {
     
     // If issueId is explicitly set to null, handle unscheduling logic if needed
     // Otherwise update simply proceeds
-
+ 
     const submission = await prisma.submission.update({
       where: { id: submissionId },
-      data: updateData,
+      data: updateData as any,
     });
-
+ 
     revalidatePath(`/dashboard/editor/submission/${submissionId}`);
     return { success: true, submission };
   } catch (error) {
@@ -155,4 +164,51 @@ export async function getPublicationData(submissionId: string) {
         }
     });
     return submission;
+}
+
+export async function updatePublicationContributors(submissionId: string, contributors: Author[]) {
+    try {
+        await prisma.submission.update({
+            where: { id: submissionId },
+            data: {
+                authorsJson: contributors as any // Prisma JSON field needs casting or ignore
+            }
+        });
+
+        await prisma.auditLog.create({
+            data: {
+                submissionId,
+                action: "CONTRIBUTORS_UPDATED",
+                details: `Updated ${contributors.length} contributors.`
+            }
+        });
+
+        revalidatePath(`/dashboard/editor/submission/${submissionId}`);
+        return { success: true };
+    } catch (error) {
+        console.error("Error updating contributors:", error);
+        return { success: false, error: "Failed to update contributors" };
+    }
+}
+export async function updateSubmissionDoi(submissionId: string, doi: string) {
+    try {
+        await prisma.submission.update({
+            where: { id: submissionId },
+            data: { doi }
+        });
+
+        await prisma.auditLog.create({
+            data: {
+                submissionId,
+                action: "DOI_ASSIGNED",
+                details: `DOI assigned: ${doi}`
+            }
+        });
+
+        revalidatePath(`/dashboard/editor/submission/${submissionId}`);
+        return { success: true };
+    } catch (error) {
+        console.error("Error updating DOI:", error);
+        return { success: false, error: "Failed to update DOI" };
+    }
 }

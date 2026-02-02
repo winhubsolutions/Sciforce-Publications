@@ -1,10 +1,11 @@
+
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { getToken } from 'next-auth/jwt';
 
 const rateLimitMap = new Map();
 
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   // 1. Security Headers & Rate Limiting (Hack Prevention)
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const ip = request.headers.get("x-forwarded-for") || (request as any).ip || "127.0.0.1";
@@ -52,9 +53,6 @@ export async function middleware(request: NextRequest) {
   // 2. Production Subdomain Extraction (nistpay.in)
   else if (hostname.endsWith('nistpay.in')) {
     const parts = hostname.split('.');
-    // For nistpay.in: ['nistpay', 'in'] -> length 2
-    // For jbme.nistpay.in: ['jbme', 'nistpay', 'in'] -> length 3
-    // For www.nistpay.in: ['www', 'nistpay', 'in'] -> length 3 (skip www)
     if (parts.length >= 3) {
       const potentialSubdomain = parts[0];
       if (potentialSubdomain !== 'www' && potentialSubdomain !== 'nistpay') {
@@ -96,20 +94,10 @@ export async function middleware(request: NextRequest) {
   return response;
 }
 
-// Default export is crucial for Next.js to recognize the middleware
-export default middleware;
+export default proxy;
 
 export const config = {
   matcher: [
-    /*
-     * Match all request paths except for the ones starting with:
-     * - api (API routes)
-     * - _next/static (static files)
-     * - _next/image (image optimization files)
-     * - favicon.ico (favicon file)
-     * - uploads (user uploads)
-     * - public assets (common image extensions)
-     */
-    '/((?!api|_next/static|_next/image|favicon.ico|uploads|.*\\.(?:svg|png|jpg|jpeg|gif|webp|css|js|woff2?|ico|json)).*)',
+    '/((?!api|oai|_next/static|_next/image|favicon.ico|uploads|.*\\.(?:svg|png|jpg|jpeg|gif|webp|css|js|woff2?|ico|json)).*)',
   ],
 };

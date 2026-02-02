@@ -48,9 +48,12 @@ model Journal {
   heroBackgroundUrl  String?
   thumbnailUrl       String?
   authorsInfo        String?
-  createdAt          DateTime             @default(now())
   librariansInfo     String?
   readersInfo        String?
+  authorGuidelines   String?
+  submissionChecklist String[]
+  reviewerInstructions String?
+  createdAt          DateTime             @default(now())
   announcements      Announcement[]
   auditLogs          AuditLog[]
   categories         Category[]
@@ -64,6 +67,10 @@ model Journal {
   usageStats         UsageStat[]
   roles              UserJournalRole[]
   volumes            Volume[]
+  subscriptions      Subscription[]
+  emailTemplates     EmailTemplate[]
+  emailLogs          EmailLog[]
+  reviewForms        ReviewForm[]
 }
 
 model Announcement {
@@ -83,6 +90,7 @@ model Payment {
   id            String   @id @default(cuid())
   journalId     String
   userId        String
+  submissionId  String?
   amount        Float
   currency      String   @default("USD")
   status        String   @default("PENDING")
@@ -93,6 +101,23 @@ model Payment {
   transactionId String?
   journal       Journal  @relation(fields: [journalId], references: [id])
   user          User     @relation(fields: [userId], references: [id])
+  submission    Submission? @relation(fields: [submissionId], references: [id])
+  subscriptions Subscription[]
+}
+
+model Subscription {
+  id                   String    @id @default(cuid())
+  journalId            String
+  userId               String?
+  paymentId            String?
+  type                 String    // INDIVIDUAL, INSTITUTIONAL
+  status               String    @default("ACTIVE") // ACTIVE, EXPIRED, CANCELLED
+  startDate            DateTime  @default(now())
+  endDate              DateTime?
+  institutionalDetails Json?     // { name: string, ipRanges: string[] }
+  journal              Journal   @relation(fields: [journalId], references: [id])
+  user                 User?     @relation(fields: [userId], references: [id])
+  payment              Payment?  @relation(fields: [paymentId], references: [id])
 }
 
 model LibraryFile {
@@ -128,6 +153,7 @@ model User {
   stageAssignments         StageAssignment[]
   submissions              Submission[]
   roles                    UserJournalRole[]
+  subscriptions            Subscription[]
 }
 
 model UserJournalRole {
@@ -265,6 +291,7 @@ model Submission {
   files             SubmissionFile[]
   usageStats        UsageStat[]
   categories        Category[]         @relation("CategoryToSubmission")
+  payments          Payment[]
 }
 
 model ReviewRound {
@@ -314,26 +341,69 @@ model DiscussionParticipant {
 }
 
 model ReviewAssignment {
-  id                String       @id @default(cuid())
+  id                String          @id @default(cuid())
   submissionId      String
   reviewerId        String
-  status            ReviewStatus @default(PENDING)
+  status            ReviewStatus    @default(PENDING)
   score             Int?
   comments          String?
-  dateAssigned      DateTime     @default(now())
+  dateAssigned      DateTime        @default(now())
   dateCompleted     DateTime?
   commentsForAuthor String?
   commentsForEditor String?
   dateResponse      DateTime?
-  reviewMethod      String       @default("DOUBLE_BLIND")
-  recommendation    Recommendation?
+  reviewMethod      String          @default("DOUBLE_BLIND")
   dueAt             DateTime?
   responseDueAt     DateTime?
   reviewRoundId     String?
-  reviewRound       ReviewRound? @relation(fields: [reviewRoundId], references: [id])
-  reviewer          User         @relation(fields: [reviewerId], references: [id])
-  submission        Submission   @relation(fields: [submissionId], references: [id])
+  reviewFormId      String?
+  recommendation    Recommendation?
+  reviewRound       ReviewRound?    @relation(fields: [reviewRoundId], references: [id])
+  reviewer          User            @relation(fields: [reviewerId], references: [id])
+  submission        Submission      @relation(fields: [submissionId], references: [id])
+  reviewForm        ReviewForm?     @relation(fields: [reviewFormId], references: [id])
+  formResponses     ReviewFormResponse[]
 }
+
+model ReviewForm {
+  id          String   @id @default(cuid())
+  journalId   String
+  title       String
+  description String?  @db.Text
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  journal     Journal  @relation(fields: [journalId], references: [id])
+  elements    ReviewFormElement[]
+  assignments ReviewAssignment[]
+}
+
+model ReviewFormElement {
+  id           String   @id @default(cuid())
+  formId       String
+  type         String   // TEXT, TEXTAREA, RADIO, CHECKBOX, SCALE
+  question     String   @db.Text
+  isRequired   Boolean  @default(true)
+  options      String?  @db.Text // For radio/checkbox/scale, semi-colon or comma separated
+  order        Int      @default(0)
+  
+  form         ReviewForm @relation(fields: [formId], references: [id], onDelete: Cascade)
+  responses    ReviewFormResponse[]
+}
+
+model ReviewFormResponse {
+  id           String   @id @default(cuid())
+  assignmentId String
+  elementId    String
+  value        String   @db.Text
+  
+  assignment   ReviewAssignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  element      ReviewFormElement @relation(fields: [elementId], references: [id], onDelete: Cascade)
+  
+  @@unique([assignmentId, elementId])
+}
+
 
 model SubmissionFile {
   id           String      @id @default(cuid())
@@ -345,6 +415,7 @@ model SubmissionFile {
   originalName String?
   isHtml       Boolean     @default(false)
   mimeType     String?     @default("application/pdf")
+  order        Int         @default(0)
   createdAt    DateTime    @default(now())
   submission   Submission  @relation(fields: [submissionId], references: [id])
   usageStats   UsageStat[]
@@ -423,6 +494,31 @@ model StaticPage {
   @@unique([journalId, path])
 }
 
+model EmailTemplate {
+  id        String   @id @default(cuid())
+  journalId String
+  key       String   // e.g., SUBMISSION_ACK, REVIEW_ASSIGNED
+  name      String
+  subject   String
+  body      String   @db.Text
+  isCustom  Boolean  @default(false)
+  journal   Journal  @relation(fields: [journalId], references: [id])
+
+  @@unique([journalId, key])
+}
+
+model EmailLog {
+  id        String   @id @default(cuid())
+  journalId String
+  to        String
+  subject   String
+  body      String   @db.Text
+  status    String   // SENT, FAILED
+  error     String?
+  createdAt DateTime @default(now())
+  journal   Journal  @relation(fields: [journalId], references: [id])
+}
+
 model NavigationMenuItem {
   id        String               @id @default(cuid())
   journalId String?
@@ -495,8 +591,8 @@ enum SubmissionStatus {
   ACCEPTED
   REJECTED
   PUBLISHED
-  REVISIONS_REQUIRED
   ARCHIVED
+  REVISIONS_REQUIRED
 }
 
 enum ReviewStatus {

@@ -12,10 +12,11 @@ import SubmissionFilesManager from "./SubmissionFilesManager";
 import ParticipantsPanel from "./ParticipantsPanel";
 import PublicationTabs from "../publication/PublicationTabs";
 import ActivityLogModal from "./modals/ActivityLogModal";
+import ReviewDetailsModal from "./modals/ReviewDetailsModal";
 import SubmissionMetadataModal from "./modals/SubmissionMetadataModal";
 import AiInsightsPanel from "./AiInsightsPanel";
 import PlagiarismPanel from "./PlagiarismPanel";
-import { Users, HelpCircle } from "lucide-react";
+import { Users, HelpCircle, DollarSign } from "lucide-react";
 
 export interface SubmissionFile {
   id: string;
@@ -47,9 +48,7 @@ interface ReviewRound {
 interface SubmissionData {
   id: string;
   journalId: string;
-  files: SubmissionFile[];
-  reviews: ReviewAssignment[];
-  reviewRounds: ReviewRound[];
+  title: string;
   abstract: string;
   doi: string | null;
   author?: {
@@ -60,12 +59,18 @@ interface SubmissionData {
   status: string;
   stage?: string;
   sectionId?: string | null;
+  payments?: any[];
+  files?: any[] | SubmissionFile[];
+  reviews?: any[] | ReviewAssignment[];
+  reviewRounds?: any[] | ReviewRound[];
 }
 
 interface WorkflowTabsProps {
   submission: SubmissionData;
+  journal?: any;
   issues?: { id: string }[];
   sections?: { id: string; title: string }[];
+  apcSettings?: any;
 }
 
 type WorkflowMainTab = "workflow" | "publication";
@@ -73,8 +78,10 @@ type StageTabId = "submission" | "review" | "copyediting" | "production";
 
 export default function SubmissionWorkflowTabs({
   submission,
+  journal,
   issues = [],
   sections = [],
+  apcSettings
 }: WorkflowTabsProps) {
   const [mainTab, setMainTab] = useState<WorkflowMainTab>("workflow");
   const [activeTab, setActiveTab] = useState<StageTabId>(
@@ -105,6 +112,8 @@ export default function SubmissionWorkflowTabs({
   const [isCancelCopyeditingOpen, setIsCancelCopyeditingOpen] = useState(false);
   const [isActivityLogOpen, setIsActivityLogOpen] = useState(false);
   const [isMetadataModalOpen, setIsMetadataModalOpen] = useState(false);
+  const [selectedReview, setSelectedReview] = useState<any>(null);
+  const [isReviewDetailsOpen, setIsReviewDetailsOpen] = useState(false);
 
   // Status mapping for stage colors (from images)
   const getStageColorClass = (tabId: StageTabId) => {
@@ -145,6 +154,7 @@ export default function SubmissionWorkflowTabs({
           <div className="p-10">
             <PublicationTabs
               submission={submission}
+              journal={journal}
               issues={issues}
               sections={sections}
             />
@@ -219,19 +229,24 @@ export default function SubmissionWorkflowTabs({
                       submission={submission}
                       activeRound={activeReviewRound}
                       setActiveRound={setActiveReviewRound}
+                      onViewReview={(rev) => {
+                          setSelectedReview(rev);
+                          setIsReviewDetailsOpen(true);
+                      }}
                       onRefresh={handleRefresh}
                     />
                   )}
                   {activeTab === "copyediting" && !isFutureStage && (
                     <CopyeditingStage
                       submissionId={submission.id}
-                      files={submission.files}
+                      files={(submission.files || []) as any}
                       currentUserId="current-user-id"
                     />
                   )}
                   {activeTab === "production" && !isFutureStage && (
                     <ProductionStage
                       submission={submission}
+                      apcSettings={apcSettings}
                       onRefresh={handleRefresh}
                     />
                   )}
@@ -340,6 +355,10 @@ export default function SubmissionWorkflowTabs({
         isOpen={isDecisionModalOpen}
         onClose={() => setIsDecisionModalOpen(false)}
         submissionId={submission.id}
+        submissionTitle={submission.title}
+        authorName={submission.author?.fullName}
+        journalId={submission.journalId}
+        journalName={journal?.name}
         stage={
           activeTab.toUpperCase() as
             | "SUBMISSION"
@@ -378,6 +397,12 @@ export default function SubmissionWorkflowTabs({
         }}
         stage={submission.stage as "SUBMISSION" | "REVIEW" | "COPYEDITING" | "PRODUCTION"}
       />
+
+      <ReviewDetailsModal
+        isOpen={isReviewDetailsOpen}
+        onClose={() => setIsReviewDetailsOpen(false)}
+        review={selectedReview}
+      />
     </div>
   );
 }
@@ -414,7 +439,7 @@ function SubmissionStage({
     <div className="space-y-12">
       <SubmissionFilesManager
         submissionId={submission.id}
-        files={submission.files.filter((f) => f.fileStage === "SUBMISSION")}
+        files={(submission.files || []).filter((f) => f.fileStage === "SUBMISSION")}
         title="Submission Files"
         onRefresh={onRefresh}
       />
@@ -432,11 +457,13 @@ function ReviewStage({
   submission,
   activeRound,
   setActiveRound,
+  onViewReview,
   onRefresh,
 }: {
   submission: SubmissionData;
   activeRound: number;
   setActiveRound: (r: number) => void;
+  onViewReview: (review: any) => void;
   onRefresh: () => void;
 }) {
   const [isAssignModalOpen, setIsAssignModalOpen] = useState(false);
@@ -452,7 +479,7 @@ function ReviewStage({
 
   // Filter reviewers for the active round
   const activeRoundData = rounds.find((r) => r.round === activeRound);
-  const roundReviewers = submission.reviews.filter((r) =>
+  const roundReviewers = (submission.reviews || []).filter((r) =>
     activeRoundData ? r.reviewRoundId === activeRoundData.id : true,
   );
 
@@ -532,7 +559,12 @@ function ReviewStage({
                         </span>
                       </td>
                       <td className="px-4 py-3 text-right align-middle">
-                        <button className="ojs-btn-link">Read Review</button>
+                        <button 
+                            onClick={() => onViewReview(review)}
+                            className="ojs-btn-link"
+                        >
+                            Read Review
+                        </button>
                       </td>
                     </tr>
                   ))
@@ -544,7 +576,7 @@ function ReviewStage({
 
         <SubmissionFilesManager
           submissionId={submission.id}
-          files={submission.files.filter(
+          files={(submission.files || []).filter(
             (f) =>
               f.fileStage === "REVIEW_ATTACHMENT" ||
               f.fileStage === "SUBMISSION",
@@ -575,16 +607,74 @@ function ReviewStage({
 
 function ProductionStage({
   submission,
+  apcSettings,
   onRefresh,
 }: {
   submission: SubmissionData;
+  apcSettings?: any;
   onRefresh: () => void;
 }) {
+  const hasApc = apcSettings?.apc_amount > 0;
+  const isPaid = submission.payments?.some(p => p.status === 'COMPLETED');
+  const isRequested = submission.payments?.some(p => p.status === 'PENDING');
+
   return (
     <div className="space-y-12">
+      {hasApc && (
+        <div className="ojs-box p-6 bg-slate-50 border-slate-200">
+           <div className="flex items-center justify-between mb-4">
+              <div>
+                <h4 className="text-[14px] font-bold text-slate-800">Financials: Article Processing Charge</h4>
+                <p className="text-[11px] text-slate-500 mt-0.5">Payment is required before final publication.</p>
+              </div>
+              <div className="flex items-center gap-2">
+                {isPaid ? (
+                  <span className="px-3 py-1 bg-emerald-50 text-emerald-700 border border-emerald-100 text-[10px] font-black uppercase tracking-widest rounded-full">
+                    Paid & Cleared
+                  </span>
+                ) : isRequested ? (
+                  <span className="px-3 py-1 bg-orange-50 text-orange-700 border border-orange-100 text-[10px] font-black uppercase tracking-widest rounded-full">
+                    Payment Requested
+                  </span>
+                ) : (
+                  <span className="px-3 py-1 bg-slate-100 text-slate-500 border border-slate-200 text-[10px] font-black uppercase tracking-widest rounded-full">
+                    Not Requested
+                  </span>
+                )}
+              </div>
+           </div>
+           
+           <div className="flex items-center justify-between p-4 bg-white border border-slate-200 rounded-lg">
+              <div className="flex items-center gap-4">
+                 <div className="w-10 h-10 rounded-full bg-blue-50 flex items-center justify-center">
+                    <DollarSign className="w-5 h-5 text-[#007ab2]" />
+                 </div>
+                 <div>
+                    <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-0.5">APC Amount</div>
+                    <div className="text-xl font-black text-slate-800">
+                       {apcSettings?.apc_currency || 'USD'} ${apcSettings?.apc_amount?.toFixed(2)}
+                    </div>
+                 </div>
+              </div>
+              
+              {!isPaid && !isRequested && (
+                <button className="ojs-btn ojs-btn-primary">
+                   Request Payment
+                </button>
+              )}
+              {isRequested && (
+                <div className="flex gap-2">
+                  <button className="ojs-btn ojs-btn-secondary">Resend Invoice</button>
+                  <button className="ojs-btn bg-emerald-600 text-white hover:bg-emerald-700 border-none font-bold">Mark as Paid</button>
+                </div>
+              )}
+           </div>
+        </div>
+      )}
+
       <SubmissionFilesManager
         submissionId={submission.id}
-        files={submission.files.filter((f) => f.fileStage === "PRODUCTION")}
+        files={(submission.files || []).filter((f) => f.fileStage === "PRODUCTION")}
         stage="PRODUCTION"
         title="Production Ready Files"
         onRefresh={onRefresh}

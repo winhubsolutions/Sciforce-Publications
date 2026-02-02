@@ -12,12 +12,19 @@ export default async function PaymentsPage({
   const journal = await getJournalBySubdomain(subdomain);
   if (!journal) notFound();
 
-  // Fetch recent payments (mocked in schema usually)
-  const payments = await (prisma as any).payment.findMany({
+  // Fetch recent payments using the synchronized schema
+  const payments = await prisma.payment.findMany({
     where: { journalId: journal.id },
-    include: { user: true },
+    include: { 
+      user: {
+        select: {
+          fullName: true,
+          email: true
+        }
+      }
+    },
     orderBy: { createdAt: 'desc' },
-    take: 10
+    take: 20
   });
 
   return (

@@ -4,6 +4,9 @@ import prisma from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { SubmissionStage } from "@prisma/client";
 import { revalidatePath } from "next/cache";
+import { sendEmail } from "@/lib/email";
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
 
 export type DecisionType = "ACCEPT_SUBMISSION" | "REVISIONS_REQUIRED" | "RESUBMIT_FOR_REVIEW" | "DECLINE_SUBMISSION" | "SEND_TO_REVIEW" | "CANCEL_COPYEDITING";
 
@@ -78,16 +81,27 @@ export async function recordDecision(submissionId: string, decision: DecisionTyp
     reviewRoundId = round.id;
   }
 
-  // 3. Update the submission
+  // 3. Fetch submission and journal info for email
+  const submission = await prisma.submission.findUnique({
+    where: { id: submissionId },
+    include: {
+      author: true,
+      journal: true
+    }
+  });
+
+  if (!submission) throw new Error("Submission not found");
+
+  // 4. Update the submission
   await prisma.submission.update({
     where: { id: submissionId },
     data: {
       stage: newStage,
-      status: newStatus as any // status needs to match expected values in schema
+      status: newStatus as any 
     }
   });
 
-  // 4. Create Decision Log entry
+  // 5. Create Decision Log entry
   await prisma.decisionLog.create({
     data: {
       submissionId,
@@ -100,7 +114,7 @@ export async function recordDecision(submissionId: string, decision: DecisionTyp
     }
   });
 
-  // 5. Audit Log
+  // 6. Audit Log
   await prisma.auditLog.create({
     data: {
       action: "EDITOR_DECISION",
@@ -110,6 +124,30 @@ export async function recordDecision(submissionId: string, decision: DecisionTyp
     }
   });
 
+  // 7. Send Email and Log it
+  if (submission.author?.email) {
+    const emailSubject = `[${submission.journal?.name || "Journal"}] Decision on your submission: ${submission.title}`;
+    
+    const emailResult = await sendEmail({
+        to: submission.author.email,
+        subject: emailSubject,
+        text: comments
+    });
+
+    // Save to EmailLog
+    await (prisma as any).emailLog.create({
+        data: {
+            journalId: submission.journalId,
+            to: submission.author.email,
+            subject: emailSubject,
+            body: comments,
+            status: emailResult.success ? "SENT" : "FAILED",
+            error: emailResult.success ? null : (emailResult.error as any)?.message || String(emailResult.error)
+        }
+    });
+  }
+
   revalidatePath(`/dashboard/editor/submission/${submissionId}`);
   return { success: true };
 }
+

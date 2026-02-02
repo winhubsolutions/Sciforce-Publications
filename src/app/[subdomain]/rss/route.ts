@@ -39,12 +39,20 @@ export async function GET(
     const pubDate = article.datePublished?.toUTCString() || buildDate;
     const description = article.abstract.substring(0, 300) + '...';
     
+    // Get all authors
+    let authorList = "";
+    if (article.authorsJson && Array.isArray(article.authorsJson)) {
+        authorList = (article.authorsJson as { name: string }[]).map(a => `<dc:creator>${escapeXml(a.name)}</dc:creator>`).join('\n      ');
+    } else {
+        authorList = `<dc:creator>${escapeXml(article.author.fullName)}</dc:creator>`;
+    }
+    
     return `
     <item>
       <title>${escapeXml(article.title)}</title>
       <link>${baseUrl}/article/view/${article.id}</link>
       <description>${escapeXml(description)}</description>
-      <author>${escapeXml(article.author.email)} (${escapeXml(article.author.fullName)})</author>
+      ${authorList}
       <pubDate>${pubDate}</pubDate>
       <guid isPermaLink="true">${baseUrl}/article/view/${article.id}</guid>
       ${article.doi ? `<dc:identifier>doi:${article.doi}</dc:identifier>` : ''}

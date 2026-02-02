@@ -11,6 +11,10 @@ import { createDraftSubmission } from "@/app/actions/submission-actions";
 
 interface SubmissionWizardProps {
   journalId: string;
+  settings?: {
+    authorGuidelines?: string;
+    submissionChecklist?: string[];
+  };
 }
 
 export interface WizardData {
@@ -22,7 +26,7 @@ export interface WizardData {
   keywords: string[];
 }
 
-export default function SubmissionWizard({ journalId }: SubmissionWizardProps) {
+export default function SubmissionWizard({ journalId, settings }: SubmissionWizardProps) {
   const [currentStep, setCurrentStep] = useState(1);
   const [submissionId, setSubmissionId] = useState<string | null>(null);
   const [initializing, setInitializing] = useState(false);
@@ -111,6 +115,7 @@ export default function SubmissionWizard({ journalId }: SubmissionWizardProps) {
              data={data} 
              updateData={(d) => setData({...data, ...d})} 
              loading={initializing}
+             settings={settings}
            />
         )}
         {currentStep === 2 && (

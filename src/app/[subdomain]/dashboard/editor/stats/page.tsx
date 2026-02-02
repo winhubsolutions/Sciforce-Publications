@@ -36,6 +36,31 @@ export default async function StatsPage({ params }: { params: Promise<{ subdomai
     }
   });
 
+  // Calculate real submission trends for last 6 months
+  const sixMonthsAgo = new Date();
+  sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 5);
+  sixMonthsAgo.setDate(1);
+  
+  const submissionsTrend = await prisma.submission.findMany({
+    where: {
+      journalId: journal.id,
+      dateSubmitted: { gte: sixMonthsAgo }
+    },
+    select: { dateSubmitted: true }
+  });
+
+  const months = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+  const trendData = [];
+  for (let i = 0; i < 6; i++) {
+    const d = new Date();
+    d.setMonth(d.getMonth() - (5 - i));
+    const m = d.getMonth();
+    const count = submissionsTrend.filter(s => s.dateSubmitted.getMonth() === m).length;
+    trendData.push({ m: months[m], v: count });
+  }
+
+  const maxVal = Math.max(...trendData.map(d => d.v), 1);
+
   const stats = [
     { label: "Submissions", value: totalSubmissions, icon: FileText },
     { label: "In Review", value: inReview, icon: Activity },
@@ -91,16 +116,16 @@ export default async function StatsPage({ params }: { params: Promise<{ subdomai
             </div>
             <div className="p-8">
                 <div className="h-40 flex items-end justify-between gap-6 px-4">
-                    {[
-                        { m: 'AUG', v: 12 }, { m: 'SEP', v: 18 }, { m: 'OCT', v: 15 }, 
-                        { m: 'NOV', v: 24 }, { m: 'DEC', v: 32 }, { m: 'JAN', v: 28 }
-                    ].map(d => (
+                    {trendData.map(d => (
                         <div key={d.m} className="flex-1 flex flex-col items-center gap-4">
-                            <div className="w-full bg-slate-100 relative group min-h-[4px]">
+                            <div className="w-full bg-slate-100 relative group min-h-[4px] h-full flex items-end">
                                 <div 
                                     className="w-full bg-[#007ab2] transition-all duration-700" 
-                                    style={{ height: `${(d.v / 40) * 100}%` }}
+                                    style={{ height: `${(d.v / Math.max(maxVal, 5)) * 100}%` }}
                                 />
+                                <div className="absolute -top-6 left-1/2 -translate-x-1/2 opacity-0 group-hover:opacity-100 transition-opacity text-[10px] font-black text-[#007ab2]">
+                                    {d.v}
+                                </div>
                             </div>
                             <span className="text-[9px] font-black text-slate-500">{d.m}</span>
                         </div>

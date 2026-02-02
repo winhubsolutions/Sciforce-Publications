@@ -21,19 +21,18 @@ interface DublinCoreMetadata {
   rights?: string;
 }
 
-export function generateDublinCoreTags(metadata: DublinCoreMetadata): Record<string, string> {
-  const tags: Record<string, string> = {};
+export function generateDublinCoreTags(metadata: DublinCoreMetadata): Record<string, string | string[]> {
+  const tags: Record<string, string | string[]> = {};
 
   // Core DC elements
   tags['DC.Title'] = metadata.title;
-  metadata.creator.forEach((creator, index) => {
-    tags[`DC.Creator.PersonalName.${index + 1}`] = creator;
-  });
+  
+  if (metadata.creator && metadata.creator.length > 0) {
+    tags['DC.Creator'] = metadata.creator;
+  }
   
   if (metadata.subject && metadata.subject.length > 0) {
-    metadata.subject.forEach((subject, index) => {
-      tags[`DC.Subject.${index + 1}`] = subject;
-    });
+    tags['DC.Subject'] = metadata.subject;
   }
 
   if (metadata.description) {
@@ -45,9 +44,7 @@ export function generateDublinCoreTags(metadata: DublinCoreMetadata): Record<str
   }
 
   if (metadata.contributor && metadata.contributor.length > 0) {
-    metadata.contributor.forEach((contributor, index) => {
-      tags[`DC.Contributor.${index + 1}`] = contributor;
-    });
+    tags['DC.Contributor'] = metadata.contributor;
   }
 
   tags['DC.Date'] = metadata.date;
@@ -83,9 +80,14 @@ export function generateArticleDublinCore(article: {
   title: string;
   abstract?: string;
   author: { fullName: string };
+  authorsJson?: unknown;
   datePublished?: Date;
   doi?: string;
-  keywords?: string;
+  keywords?: string[];
+  subjects?: string[];
+  disciplines?: string[];
+  languages?: string[];
+  agencies?: string[];
   issue?: {
     journal: {
       name: string;
@@ -93,19 +95,34 @@ export function generateArticleDublinCore(article: {
       issn?: string;
     };
   };
-}): Record<string, string> {
+}): Record<string, string | string[]> {
+  // Get all authors
+  let authors: string[] = [];
+  if (article.authorsJson && Array.isArray(article.authorsJson)) {
+    authors = (article.authorsJson as { name: string }[]).map(a => a.name);
+  } else {
+    authors = [article.author.fullName];
+  }
+
+  const combinedSubjects = [
+    ...(article.keywords || []),
+    ...(article.subjects || []),
+    ...(article.disciplines || [])
+  ].filter(Boolean) as string[]; // Ensure type is string[]
+
   const metadata: DublinCoreMetadata = {
     title: article.title,
-    creator: [article.author.fullName],
-    subject: article.keywords ? article.keywords.split(',').map(k => k.trim()) : undefined,
+    creator: authors,
+    subject: combinedSubjects.length > 0 ? combinedSubjects : undefined, // Pass undefined if empty
     description: article.abstract,
     publisher: article.issue?.journal.publisher || 'SciForce Academic',
+    contributor: article.agencies && article.agencies.length > 0 ? article.agencies : undefined, // Pass undefined if empty
     date: article.datePublished ? article.datePublished.toISOString().split('T')[0] : new Date().toISOString().split('T')[0],
     type: 'Text.Serial.Journal',
     format: 'application/pdf',
     identifier: article.doi || `article-${Date.now()}`,
     source: article.issue?.journal.issn,
-    language: 'en',
+    language: article.languages?.[0] || 'en',
     rights: 'Copyright (c) ' + new Date().getFullYear()
   };
 

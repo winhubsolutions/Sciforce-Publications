@@ -18,23 +18,15 @@ interface GoogleScholarMetadata {
   doi?: string;
   publisher?: string;
   language?: string;
+  keywords?: string[];
 }
 
-export function generateGoogleScholarTags(metadata: GoogleScholarMetadata): Record<string, string> {
-  const tags: Record<string, string> = {};
+export function generateGoogleScholarTags(metadata: GoogleScholarMetadata): Record<string, string | string[]> {
+  const tags: Record<string, string | string[]> = {};
 
   // Required fields
   tags['citation_title'] = metadata.title;
-  
-  metadata.authors.forEach(author => {
-    if (!tags['citation_author']) {
-      tags['citation_author'] = author;
-    } else {
-      // For multiple authors, we need multiple meta tags
-      // This will be handled in the component
-    }
-  });
-
+  tags['citation_author'] = metadata.authors;
   tags['citation_publication_date'] = metadata.publicationDate;
   tags['citation_journal_title'] = metadata.journalTitle;
 
@@ -77,7 +69,18 @@ export function generateGoogleScholarTags(metadata: GoogleScholarMetadata): Reco
     tags['citation_language'] = metadata.language;
   }
 
+  if (metadata.keywords && metadata.keywords.length > 0) {
+    tags['citation_keywords'] = metadata.keywords.join("; ");
+  }
+
   return tags;
+}
+
+interface ScholarAuthor {
+  name: string;
+  email?: string;
+  affiliation?: string;
+  primary?: boolean;
 }
 
 /**
@@ -89,9 +92,15 @@ export function generateArticleScholarMetadata(
     title: string;
     abstract?: string;
     author: { fullName: string };
+    authorsJson?: unknown;
     datePublished?: Date;
     doi?: string;
     pages?: string | null;
+    keywords?: string[];
+    subjects?: string[];
+    disciplines?: string[];
+    languages?: string[];
+    agencies?: string[];
     issue?: {
       number: number;
       year: number;
@@ -104,13 +113,22 @@ export function generateArticleScholarMetadata(
       };
     };
   },
-  baseUrl: string
+  baseUrl: string,
+  pdfFileId?: string
 ): GoogleScholarMetadata {
   const pages = article.pages?.split('-');
   
+  // Get all authors
+  let authors: string[] = [];
+  if (article.authorsJson && Array.isArray(article.authorsJson)) {
+    authors = (article.authorsJson as ScholarAuthor[]).map((a: ScholarAuthor) => a.name);
+  } else {
+    authors = [article.author.fullName];
+  }
+
   return {
     title: article.title,
-    authors: [article.author.fullName],
+    authors: authors,
     publicationDate: article.datePublished 
       ? article.datePublished.toISOString().split('T')[0]
       : new Date().toISOString().split('T')[0],
@@ -119,12 +137,13 @@ export function generateArticleScholarMetadata(
     issue: article.issue?.number,
     firstPage: pages && pages[0] ? parseInt(pages[0]) : undefined,
     lastPage: pages && pages[1] ? parseInt(pages[1]) : undefined,
-    pdfUrl: `${baseUrl}/${article.issue?.journal.subdomain}/article/${article.id}/download`,
-    abstractUrl: `${baseUrl}/${article.issue?.journal.subdomain}/article/${article.id}`,
+    pdfUrl: pdfFileId ? `${baseUrl}/${article.issue?.journal.subdomain}/article/view/${article.id}/${pdfFileId}` : undefined,
+    abstractUrl: `${baseUrl}/${article.issue?.journal.subdomain}/article/view/${article.id}`,
     issn: article.issue?.journal.issn,
     doi: article.doi,
     publisher: article.issue?.journal.publisher,
-    language: 'en'
+    language: 'en',
+    keywords: article.keywords
   };
 }
 
@@ -185,6 +204,10 @@ export function generateScholarMetaTags(metadata: GoogleScholarMetadata): Array<
 
   if (metadata.language) {
     tags.push({ name: 'citation_language', content: metadata.language });
+  }
+
+  if (metadata.keywords && metadata.keywords.length > 0) {
+    tags.push({ name: 'citation_keywords', content: metadata.keywords.join("; ") });
   }
 
   return tags;

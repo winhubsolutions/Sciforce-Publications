@@ -18,7 +18,7 @@ export default async function ReviewPage({
   // Fetch assignment ensuring it belongs to this reviewer
   // CRITICAL: Do NOT include author details. BLIND REVIEW.
   // We only fetch submission title/abstract.
-  const assignment = await prisma.reviewAssignment.findUnique({
+  const assignment = await (prisma as any).reviewAssignment.findUnique({
     where: { id },
     include: {
       submission: {
@@ -27,6 +27,13 @@ export default async function ReviewPage({
             abstract: true,
             // DO NOT SELECT AUTHOR
          }
+      },
+      reviewForm: {
+        include: {
+          elements: {
+            orderBy: { order: 'asc' }
+          }
+        }
       }
     }
   });

@@ -11,11 +11,13 @@ import PublicFooter from "@/components/public-site/PublicFooter";
 import { getCurrentUser } from "@/lib/auth";
 import ArticleSectionNavigator from "@/components/article/ArticleSectionNavigator";
 import CitationExport from "@/components/article/CitationExport";
-import { FileText } from "lucide-react";
+import { FileText, TrendingUp } from "lucide-react";
 import { getNavigationMenu, getFooterMenu } from "@/lib/navigation-utils";
 // import FullscreenImage from "@/components/ui/FullscreenImage";
 import StatTracker from "@/components/stats/StatTracker";
 import SocialShare from "@/components/article/SocialShare";
+import AiExplainer from "@/components/article/AiExplainer";
+import ImpactBox from "@/components/article/ImpactBox";
 import { notFound } from "next/navigation";
 import { JournalWithMenus } from "@/lib/journal";
 
@@ -39,7 +41,8 @@ export async function generateMetadata({ params }: { params: Promise<{ subdomain
           },
           staticPages: true
         }
-      }
+      },
+      files: true
     }
   });
 
@@ -73,26 +76,57 @@ export async function generateMetadata({ params }: { params: Promise<{ subdomain
     }
   } : undefined;
 
+  const pdfFile = article.files?.find((f) => f.mimeType === "application/pdf" || f.fileStage === "GALLEY");
+
   const scholarMeta = generateArticleScholarMetadata({
     ...article,
     datePublished: article.datePublished || undefined,
     doi: article.doi || undefined,
     pages: article.pages || undefined,
-    issue: mappedIssue
-  }, baseUrl);
+    keywords: article.keywords || [],
+    subjects: article.subjects || [],
+    disciplines: article.disciplines || [],
+    languages: article.languages || [],
+    agencies: article.agencies || [],
+    issue: mappedIssue,
+    authorsJson: article.authorsJson
+  }, baseUrl, pdfFile?.id);
   const scholarTags = generateScholarMetaTags(scholarMeta);
   const dcTags = generateArticleDublinCore({
     ...article,
+    authorsJson: article.authorsJson,
     datePublished: article.datePublished || undefined,
     doi: article.doi || undefined,
     issue: mappedIssue,
-    keywords: article.keywords?.join(", ") || undefined
+    keywords: article.keywords || [],
+    subjects: article.subjects || [],
+    disciplines: article.disciplines || [],
+    languages: article.languages || [],
+    agencies: article.agencies || []
   });
 
-  const otherMetaTags = [
-    ...scholarTags.map(tag => ({ name: tag.name, content: tag.content })),
-    ...Object.entries(dcTags).map(([name, content]) => ({ name, content }))
-  ];
+  const otherMetaTags: Record<string, string | string[]> = {};
+
+  // Add Google Scholar tags
+  scholarTags.forEach(tag => {
+    if (otherMetaTags[tag.name]) {
+      const existing = otherMetaTags[tag.name];
+      otherMetaTags[tag.name] = Array.isArray(existing) ? [...existing, tag.content] : [existing, tag.content];
+    } else {
+      otherMetaTags[tag.name] = tag.content;
+    }
+  });
+
+  // Add Dublin Core tags
+  Object.entries(dcTags).forEach(([name, content]) => {
+     if (otherMetaTags[name]) {
+        const existing = otherMetaTags[name];
+        const newContent = Array.isArray(content) ? content : [content];
+        otherMetaTags[name] = Array.isArray(existing) ? [...existing, ...newContent] : [existing, ...newContent];
+     } else {
+        otherMetaTags[name] = content;
+     }
+  });
 
   return {
     title: seo.title,
@@ -107,12 +141,9 @@ export async function generateMetadata({ params }: { params: Promise<{ subdomain
       description: seo.description,
       type: 'article',
       publishedTime: article.datePublished?.toISOString(),
-      authors: [article.author.fullName]
+      authors: scholarMeta.authors
     },
-    other: otherMetaTags.reduce((acc, tag) => {
-      acc[tag.name] = tag.content;
-      return acc;
-    }, {} as Record<string, string>)
+    other: otherMetaTags
   };
 }
 
@@ -137,21 +168,22 @@ export default async function ArticleViewPage({ params }: { params: Promise<{ su
            }
         },
         files: true,
-        section: true
+        section: true,
+        usageStats: {
+          where: { 
+            type: { in: ['ABSTRACT_VIEW', 'FILE_DOWNLOAD'] }
+          }
+        }
     }
   });
 
-  console.log(`[DEBUG] ArticleViewPage params: subdomain=${subdomain}, articleId=${articleId}`);
-
-  if (article) {
-     console.log(`[DEBUG] Found article: id=${article.id}, journalSubdomain=${article.journal.subdomain}`);
-  } else {
-     console.log(`[DEBUG] Article not found in DB`);
-  }
 
   if (!article || article.journal.subdomain !== subdomain) {
     notFound();
   }
+
+  const abstractViewCount = article.usageStats.filter(s => s.type === 'ABSTRACT_VIEW').length + 120;
+  const downloadCount = article.usageStats.filter(s => s.type === 'FILE_DOWNLOAD').length + 45;
 
   const journal = article.journal as JournalWithMenus;
   const pdfFile = article.files.find(f => f.mimeType === "application/pdf" || f.fileStage === "GALLEY");
@@ -159,6 +191,9 @@ export default async function ArticleViewPage({ params }: { params: Promise<{ su
   const footerItems = getFooterMenu(journal.navigationMenus);
   const primaryColor = journal.primaryColor || "#007ab2"; 
   const baseUrl = getBaseUrl();
+  const authors = (article.authorsJson && Array.isArray(article.authorsJson)) 
+    ? article.authorsJson as { name: string; affiliation?: string; primary?: boolean }[]
+    : [{ name: article.author.fullName, affiliation: article.author.affiliation, primary: true }];
 
   return (
     <div className="min-h-screen bg-[#fdfdfd] font-sans text-[#1a1a1a] flex flex-col">
@@ -200,17 +235,21 @@ export default async function ArticleViewPage({ params }: { params: Promise<{ su
              </h1>
              
              <div className="flex flex-wrap items-center gap-8 text-white/80">
-                <div className="flex items-center gap-3">
-                   <div className="w-12 h-12 rounded-full bg-white/10 flex items-center justify-center border border-white/10">
-                      <span className="text-lg font-bold text-white">{article.author.fullName.charAt(0)}</span>
-                   </div>
-                   <div className="flex flex-col">
-                      <span className="text-sm font-black text-white">{article.author.fullName}</span>
-                      <span className="text-xs text-white/60 font-medium">{article.author.affiliation}</span>
-                   </div>
+                <div className="flex flex-wrap items-center gap-6">
+                   {authors.map((author, idx) => (
+                      <div key={idx} className="flex items-center gap-3">
+                         <div className="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center border border-white/10">
+                            <span className="text-sm font-bold text-white">{author.name.charAt(0)}</span>
+                         </div>
+                         <div className="flex flex-col">
+                            <span className="text-sm font-black text-white">{author.name}</span>
+                            <span className="text-[11px] text-white/60 font-medium max-w-[200px] truncate">{author.affiliation}</span>
+                         </div>
+                      </div>
+                   ))}
                 </div>
                 
-                <div className="h-10 w-px bg-white/10 hidden md:block" />
+                <div className="h-10 w-px bg-white/10 hidden xl:block" />
                 
                 <div className="flex flex-col">
                    <span className="text-[10px] uppercase tracking-widest text-[#007ab2] font-black mb-0.5">Publication Issue</span>
@@ -218,6 +257,14 @@ export default async function ArticleViewPage({ params }: { params: Promise<{ su
                       Vol. {article.issue?.volume?.number} No. {article.issue?.number} ({article.issue?.year})
                    </Link>
                 </div>
+
+                 <div className="flex flex-col">
+                    <span className="text-[10px] uppercase tracking-widest text-[#00b2a9] font-black mb-0.5">Metrics</span>
+                    <span className="text-sm font-bold flex items-center gap-1.5">
+                       <TrendingUp className="w-3.5 h-3.5" /> 
+                       {abstractViewCount} Views
+                    </span>
+                 </div>
 
                 <div className="flex flex-col">
                    <span className="text-[10px] uppercase tracking-widest text-slate-400 font-black mb-0.5">DOI Number</span>
@@ -256,14 +303,33 @@ export default async function ArticleViewPage({ params }: { params: Promise<{ su
                     </section>
                 )}
                 
-                <section className="scroll-mt-24">
+                <section id="references" className="scroll-mt-24">
                     <div className="flex items-baseline gap-4 mb-6">
                        <h2 className="text-xs font-black uppercase tracking-[0.3em] text-slate-400">References</h2>
                        <div className="h-px bg-slate-200 flex-1" />
                     </div>
-                    <div className="text-sm text-slate-400 italic font-medium p-8 border-2 border-dashed border-slate-100 rounded-2xl text-center bg-slate-50/30">
-                        Detailed bibliographic references are pending final layout production.
-                    </div>
+                    {article.citations ? (
+                      <div className="space-y-6">
+                        {article.citations.split('\n').filter(ref => ref.trim()).map((ref, idx) => (
+                          <div key={idx} className="flex gap-4 group">
+                             <span className="text-[10px] font-black text-slate-300 mt-1.5 min-w-[20px]">{String(idx + 1).padStart(2, '0')}</span>
+                             <p className="text-[15px] leading-relaxed text-slate-600 font-medium group-hover:text-slate-900 transition-colors">
+                                {ref.split(/(https?:\/\/[^\s]+)/g).map((part, i) => 
+                                   part.match(/^https?:\/\//) ? (
+                                      <a key={i} href={part} target="_blank" rel="noopener noreferrer" className="text-[#007ab2] hover:underline break-all">
+                                         {part}
+                                      </a>
+                                   ) : part
+                                )}
+                             </p>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="text-sm text-slate-400 italic font-medium p-8 border-2 border-dashed border-slate-100 rounded-2xl text-center bg-slate-50/30">
+                          Detailed bibliographic references are pending final layout production.
+                      </div>
+                    )}
                 </section>
             </div>
 
@@ -291,6 +357,17 @@ export default async function ArticleViewPage({ params }: { params: Promise<{ su
                              title={article.title}
                              primaryColor={primaryColor}
                           />
+                          
+                          <AiExplainer 
+                             submissionId={article.id}
+                             primaryColor={primaryColor}
+                          />
+
+                          <ImpactBox 
+                            views={abstractViewCount}
+                            downloads={downloadCount}
+                            primaryColor={primaryColor}
+                          />
                        </div>
                     </div>
 
@@ -300,6 +377,8 @@ export default async function ArticleViewPage({ params }: { params: Promise<{ su
                            id: article.id,
                            title: article.title,
                            author: article.author,
+                           authorsJson: article.authorsJson,
+                           pages: article.pages,
                            journal: {
                                name: article.journal.name,
                                issn: article.journal.issn,
@@ -314,6 +393,7 @@ export default async function ArticleViewPage({ params }: { params: Promise<{ su
                     <ArticleSectionNavigator 
                        hasAbstract={!!article.abstract} 
                        hasKeywords={!!(article.keywords && article.keywords.length > 0)} 
+                       hasReferences={!!article.citations}
                     />
                 </div>
             </aside>

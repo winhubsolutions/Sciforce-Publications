@@ -15,7 +15,9 @@ import { getCurrentUser } from "@/lib/auth";
 import { Issue, Announcement, Submission, User, Volume } from "@prisma/client";
 import { getNavigationMenu } from "@/lib/navigation-utils";
 import GlobalSearch from "@/components/public-site/GlobalSearch";
-import { getPlatformStats } from "@/app/actions/stats-actions";
+import { getPlatformStats, getTrendingArticles } from "@/app/actions/stats-actions";
+import TrendingResearch from "@/components/public-site/TrendingResearch";
+import JournalCard from "@/components/public-site/JournalCard";
 
 export async function generateMetadata(): Promise<Metadata> {
   const journal = await getCurrentJournal();
@@ -288,18 +290,13 @@ async function JournalHomePage({ journal }: { journal: JournalWithMenus }) {
 // SITE INDEX (Parent Domain UI)
 // ============================================================================
 
-// ...
-
-// ============================================================================
-// SITE INDEX (Parent Domain UI)
-// ============================================================================
-
 async function SiteIndexPage() {
-  const [journals, settings, user, stats] = await Promise.all([
+  const [journals, settings, user, stats, trendingArticles] = await Promise.all([
      getAllJournals(),
      getSiteSettings(),
      getCurrentUser(),
-     getPlatformStats()
+     getPlatformStats(),
+     getTrendingArticles(5)
   ]);
 
   return (
@@ -320,13 +317,32 @@ async function SiteIndexPage() {
       />
 
       {/* Main Content Area */}
-      <main id="journals" className="max-w-7xl mx-auto px-6 py-16 flex-1 w-full">
+      <main className="max-w-7xl mx-auto px-6 py-16 flex-1 w-full relative">
         <GlobalSearch 
           journals={journals} 
           primaryColor={settings.primaryColor}
           rootDomain={getRootDomain()}
           stats={stats}
         />
+        
+        <div className="mt-24">
+           <TrendingResearch articles={trendingArticles} primaryColor={settings.primaryColor} />
+        </div>
+
+        <div id="journals" className="mt-24 pt-16 border-t border-slate-200">
+           <div className="text-center max-w-3xl mx-auto mb-12">
+              <h2 className="text-xs font-black uppercase tracking-[0.2em] mb-3" style={{ color: settings.primaryColor }}>Journal Directory</h2>
+              <h3 className="text-3xl font-serif font-black text-slate-900 tracking-tight">Our Hosted Scientific Journals</h3>
+           </div>
+           
+           <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+              {journals.map(j => (
+                  <div key={j.id} className="relative">
+                     <JournalCard journal={j} primaryColor={settings.primaryColor} rootDomain={getRootDomain()} />
+                  </div>
+              ))}
+           </div>
+        </div>
       </main>
       
       <PublicFooter 

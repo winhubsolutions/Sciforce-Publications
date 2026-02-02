@@ -21,7 +21,10 @@ export default async function DistributionSettingsPage({
         </div>
       </div>
 
-      <DistributionSettingsManager />
+      <DistributionSettingsManager 
+        journalId={journal.id} 
+        initialSettings={journal.settings || {}} 
+      />
     </div>
   );
 }

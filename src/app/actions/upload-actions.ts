@@ -60,6 +60,24 @@ export async function deleteSubmissionFile(fileId: string, submissionId: string)
   return { success: true };
 }
 
+export async function reorderSubmissionFiles(submissionId: string, fileIds: string[]) {
+    const user = await getCurrentUser();
+    if (!user) throw new Error("Unauthorized");
+
+    // Update orders in a transaction
+    await prisma.$transaction(
+        fileIds.map((id, index) => 
+            prisma.submissionFile.update({
+                where: { id },
+                data: { order: index } as any // eslint-disable-line @typescript-eslint/no-explicit-any
+            })
+        )
+    );
+
+    revalidatePath(`/dashboard/editor/submission/${submissionId}`);
+    return { success: true };
+}
+
 
 export async function updateSubmissionFileMetadata(fileId: string, submissionId: string, updates: { originalName?: string, type?: FileType }) {
     const user = await getCurrentUser();
@@ -217,6 +235,65 @@ export async function uploadSubmissionFile(formData: FormData) {
   
     return { success: true, path: publicUrl };
   }
+
+export async function uploadGalleyFile(formData: FormData) {
+    const file = formData.get("file") as File;
+    const submissionId = formData.get("submissionId") as string;
+    const label = formData.get("label") as string || "PDF";
+
+    if (!file || !submissionId) {
+      throw new Error("Missing file or submission ID");
+    }
+  
+    const timestamp = Date.now();
+    const filename = `galley-${submissionId}-${timestamp}-${file.name.replace(/\s/g, "-")}`;
+    let publicUrl = "";
+
+    if (process.env.BLOB_READ_WRITE_TOKEN) {
+        const blob = await put(`submissions/${submissionId}/galleys/${filename}`, file, {
+          access: 'public',
+        });
+        publicUrl = blob.url;
+    } else {
+        const bytes = await file.arrayBuffer();
+        const buffer = Buffer.from(bytes);
+        const uploadDir = path.join(process.cwd(), "public", "uploads", "submissions", submissionId, "galleys");
+        if (!existsSync(uploadDir)) {
+          await mkdir(uploadDir, { recursive: true });
+        }
+        const filepath = path.join(uploadDir, filename);
+        publicUrl = `/uploads/submissions/${submissionId}/galleys/${filename}`;
+        await writeFile(filepath, buffer);
+    }
+  
+    const user = await getCurrentUser();
+
+    const newFile = await prisma.submissionFile.create({
+        data: {
+            submissionId,
+            type: FileType.MANUSCRIPT, // Galleys are technically manuscripts in the final stage
+            fileStage: FileStage.GALLEY,
+            path: publicUrl,
+            originalName: label, // We use the label as the 'original name' for display in OJS
+            mimeType: file.type,
+            revision: 1
+        }
+    });
+
+    if (user) {
+        await prisma.auditLog.create({
+            data: {
+                action: "GALLEY_UPLOADED",
+                userId: user.id,
+                submissionId: submissionId,
+                details: `Galley file "${file.name}" uploaded with label "${label}"`
+            }
+        });
+    }
+  
+    revalidatePath(`/dashboard/editor/submission/${submissionId}`);
+    return { success: true, file: newFile };
+}
 
 export async function uploadLibraryFile(formData: FormData) {
   const file = formData.get("file") as File;

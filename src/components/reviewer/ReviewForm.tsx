@@ -2,7 +2,10 @@
 
 import { useState } from "react";
 import { submitReview } from "@/app/actions/reviewer-actions";
-import { AlertCircle, CheckCircle, FileText } from "lucide-react";
+import { submitFormResponses } from "@/app/actions/review-form-actions";
+import { AlertCircle, CheckCircle, FileText, Star } from "lucide-react";
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
 
 interface ReviewFormProps {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -15,14 +18,38 @@ export default function ReviewForm({ assignment, submission }: ReviewFormProps) 
   const [commentsForAuthor, setCommentsForAuthor] = useState("");
   const [commentsForEditor, setCommentsForEditor] = useState("");
   const [recommendation, setRecommendation] = useState("");
+  const [responses, setResponses] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
   const [completed, setCompleted] = useState(false);
+
+  const handleResponseChange = (elementId: string, value: string) => {
+    setResponses(prev => ({ ...prev, [elementId]: value }));
+  };
 
   const handleSubmit = async () => {
     if (!recommendation) return alert("Please select a recommendation.");
     
+    // Validate if required form elements are filled
+    const missingRequired = assignment.reviewForm?.elements
+        .filter((el: any) => el.isRequired)
+        .find((el: any) => !responses[el.id]);
+    
+    if (missingRequired) {
+        return alert(`Please complete all required fields: ${missingRequired.question}`);
+    }
+
     setSubmitting(true);
     try {
+      // 1. Submit structured responses if existing
+      if (assignment.reviewFormId) {
+          const responseArray = Object.entries(responses).map(([elementId, value]) => ({
+              elementId,
+              value
+          }));
+          await submitFormResponses(assignment.id, responseArray);
+      }
+
+      // 2. Submit overall recommendation and comments
       await submitReview(assignment.id, {
         commentsForAuthor,
         commentsForEditor,
@@ -90,13 +117,89 @@ export default function ReviewForm({ assignment, submission }: ReviewFormProps) 
          </div>
       </div>
 
-      {/* 2. Review Form */}
+      {/* 2. Structured Review Form (If exists) */}
+      {assignment.reviewForm && (
+        <div className="bg-white rounded-3xl border border-slate-200 p-8 shadow-sm space-y-8">
+            <h2 className="text-xl font-bold text-slate-900 mb-6">{assignment.reviewForm.title}</h2>
+            <div className="space-y-8">
+                {assignment.reviewForm.elements.map((el: any) => (
+                    <div key={el.id} className="space-y-3">
+                        <label className="font-bold text-slate-700 flex items-center gap-2">
+                            {el.question}
+                            {el.isRequired && <span className="text-rose-500">*</span>}
+                        </label>
+                        
+                        {el.type === 'TEXTAREA' && (
+                            <textarea 
+                                rows={4}
+                                value={responses[el.id] || ""}
+                                onChange={e => handleResponseChange(el.id, e.target.value)}
+                                className="w-full p-4 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-indigo-500 outline-none transition-all"
+                            />
+                        )}
+
+                        {el.type === 'TEXT' && (
+                            <input 
+                                type="text"
+                                value={responses[el.id] || ""}
+                                onChange={e => handleResponseChange(el.id, e.target.value)}
+                                className="w-full p-4 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-indigo-500 outline-none transition-all"
+                            />
+                        )}
+
+                        {el.type === 'RADIO' && (
+                            <div className="flex flex-col gap-2">
+                                {(el.options || "").split(';').map((opt: string) => (
+                                    <label key={opt} className="flex items-center gap-3 cursor-pointer p-3 bg-slate-50 rounded-xl border border-slate-100 hover:border-indigo-200 transition-all">
+                                        <input 
+                                            type="radio" 
+                                            name={el.id} 
+                                            value={opt.trim()}
+                                            checked={responses[el.id] === opt.trim()}
+                                            onChange={e => handleResponseChange(el.id, e.target.value)}
+                                            className="w-4 h-4 text-indigo-600"
+                                        />
+                                        <span className="text-sm font-medium text-slate-700">{opt.trim()}</span>
+                                    </label>
+                                ))}
+                            </div>
+                        )}
+
+                        {el.type === 'SCALE' && (
+                            <div className="flex gap-4">
+                                {[1, 2, 3, 4, 5].map((num) => (
+                                    <button
+                                        key={num}
+                                        type="button"
+                                        onClick={() => handleResponseChange(el.id, String(num))}
+                                        className={`w-12 h-12 rounded-xl border-2 font-black transition-all ${
+                                            responses[el.id] === String(num)
+                                            ? 'bg-indigo-600 border-indigo-600 text-white shadow-lg shadow-indigo-200 scale-110'
+                                            : 'bg-white border-slate-100 text-slate-400 hover:border-indigo-200'
+                                        }`}
+                                    >
+                                        {num}
+                                    </button>
+                                ))}
+                                <div className="flex flex-col justify-center text-[10px] font-black uppercase tracking-widest text-slate-400">
+                                    <span>5 = Excellent</span>
+                                    <span>1 = Poor</span>
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                ))}
+            </div>
+        </div>
+      )}
+
+      {/* 3. Review Comments & Recommendation */}
       <div className="bg-white rounded-3xl border border-slate-200 p-8 shadow-sm space-y-8">
-         <h2 className="text-xl font-bold text-slate-900 mb-6">Reviewer Feedback</h2>
+         <h2 className="text-xl font-bold text-slate-900 mb-6">Overall Assessment</h2>
          
          <div className="space-y-6">
             <div className="space-y-2">
-               <label className="font-bold text-slate-700">Comments for Author</label>
+               <label className="font-bold text-slate-700">General Comments for Author</label>
                <p className="text-sm text-slate-500">These comments will be visible to the author. Do <strong>not</strong> include your name.</p>
                <textarea 
                   rows={6}
@@ -127,13 +230,14 @@ export default function ReviewForm({ assignment, submission }: ReviewFormProps) 
                  className="w-full p-4 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-indigo-500 outline-none transition-all font-medium text-slate-700"
                >
                   <option value="" disabled>Select a recommendation...</option>
-                  <option value="ACCEPT_SUBMISSION">Accept Submission</option>
+                  <option value="ACCEPT">Accept Submission</option>
                   <option value="REVISIONS_REQUIRED">Revisions Required</option>
                   <option value="RESUBMIT_FOR_REVIEW">Resubmit for Review</option>
-                  <option value="DECLINE_SUBMISSION">Decline Submission</option>
+                  <option value="DECLINE">Decline Submission</option>
                </select>
             </div>
          </div>
+
 
          <div className="pt-8 flex justify-end">
             <button 

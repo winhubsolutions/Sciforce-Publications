@@ -3,17 +3,7 @@ import prisma from "@/lib/prisma";
 import fs from "fs";
 import path from "path";
 
-// Mime type mapping (simple version)
-const getMimeType = (filename: string) => {
-  const ext = filename.split('.').pop()?.toLowerCase();
-  switch (ext) {
-    case 'pdf': return 'application/pdf';
-    case 'png': return 'image/png';
-    case 'jpg': case 'jpeg': return 'image/jpeg';
-    case 'doc': case 'docx': return 'application/msword'; // Simplified
-    default: return 'application/octet-stream';
-  }
-};
+
 
 export async function GET(
   req: NextRequest, 
@@ -30,27 +20,31 @@ export async function GET(
     return new NextResponse("File not found", { status: 404 });
   }
 
-  // 2. Locate file on disk
-  // Assuming uploads are stored in 'public/uploads' or just 'uploads' relative to root.
-  // In a real app we'd use process.cwd() or an env var.
-  // Previous steps might have established an upload dir. Let's assume 'uploads' in project root.
-  const filePath = path.join(process.cwd(), "uploads", fileRecord.path.split('/').pop() || ""); 
-
-  // Check if file exists
-  if (!fs.existsSync(filePath)) {
-     // Fallback: Check if path stored in DB is actually a relative path we can use directly if we failed simplistic join
-     // For this MVP let's imply standard Next.js public folder serving if it's there, but we likely saved it outside.
-     return new NextResponse("File content missing", { status: 404 });
+  // 2. Handle remote files (Vercel Blob)
+  if (fileRecord.path.startsWith("http")) {
+      return NextResponse.redirect(fileRecord.path);
   }
 
-  // 3. Stream file
-  const fileBuffer = fs.readFileSync(filePath);
-  const mimeType = getMimeType(fileRecord.path);
+  // 3. Handle local files
+  const relativePath = fileRecord.path;
+  // If path starts with /, it's usually /uploads/... which exists in public/uploads physically
+  // but in our upload-actions we might have saved it as /uploads/... relative to public
+  const absolutePath = path.join(process.cwd(), "public", relativePath);
 
-  return new NextResponse(fileBuffer, {
+  if (!fs.existsSync(absolutePath)) {
+      console.error(`File not found on disk at: ${absolutePath}`);
+      return new NextResponse("File content missing", { status: 404 });
+  }
+
+  // 4. Stream file
+  const fileStream = fs.createReadStream(absolutePath);
+  const mimeType = fileRecord.mimeType || "application/octet-stream";
+
+  return new NextResponse(fileStream as unknown as ReadableStream, {
     headers: {
       "Content-Type": mimeType,
-      "Content-Disposition": `inline; filename="${fileRecord.originalName || 'document.pdf'}"`
+      "Content-Disposition": `inline; filename="${fileRecord.originalName || 'document.pdf'}"`,
+      "Cache-Control": "public, max-age=31536000, immutable"
     }
   });
 }

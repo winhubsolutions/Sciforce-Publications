@@ -1,6 +1,5 @@
 "use client";
 
-// Basic type for data passed between steps
 interface WizardProps {
   onNext: () => void;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -8,16 +7,22 @@ interface WizardProps {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   updateData: (d: any) => void;
   loading?: boolean;
+  settings?: {
+    authorGuidelines?: string;
+    submissionChecklist?: string[];
+  };
 }
 
-export default function StepStart({ onNext, data, updateData, loading }: WizardProps) {
-  const requirements = [
-    "The submission has not been previously published, nor is it before another journal for consideration (or an explanation has been provided in Comments to the Editor).",
-    "The submission file is in OpenOffice, Microsoft Word, or RTF document file format.",
-    "Where available, URLs for the references have been provided.",
-    "The text is single-spaced; uses a 12-point font; employs italics, rather than underlining (except with URL addresses); and all illustrations, figures, and tables are placed within the text at the appropriate points, rather than at the end.",
-    "The text adheres to the stylistic and bibliographic requirements outlined in the Author Guidelines."
-  ];
+export default function StepStart({ onNext, data, updateData, loading, settings }: WizardProps) {
+  const requirements = settings?.submissionChecklist && settings.submissionChecklist.length > 0 
+    ? settings.submissionChecklist 
+    : [
+        "The submission has not been previously published, nor is it before another journal for consideration (or an explanation has been provided in Comments to the Editor).",
+        "The submission file is in OpenOffice, Microsoft Word, or RTF document file format.",
+        "Where available, URLs for the references have been provided.",
+        "The text is single-spaced; uses a 12-point font; employs italics, rather than underlining (except with URL addresses); and all illustrations, figures, and tables are placed within the text at the appropriate points, rather than at the end.",
+        "The text adheres to the stylistic and bibliographic requirements outlined in the Author Guidelines."
+      ];
 
   const handleCheck = (checked: boolean) => {
     updateData({ requirementsChecked: checked });

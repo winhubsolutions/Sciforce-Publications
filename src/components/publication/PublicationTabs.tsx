@@ -8,9 +8,12 @@ import PublicationMetadataPanel from "./PublicationMetadataPanel";
 import PublicationReferencesPanel from "./PublicationReferencesPanel";
 import PublicationGalleysPanel from "./PublicationGalleysPanel";
 import PublicationPermissionsPanel from "./PublicationPermissionsPanel";
+import PublicationIdentifiersPanel from "./PublicationIdentifiersPanel";
 
 interface PublicationTabsProps {
+  /* eslint-disable @typescript-eslint/no-explicit-any */
   submission: any;
+  journal?: any;
   issues: any[];
   sections: any[];
   onUpdate?: () => void;
@@ -21,16 +24,17 @@ const TABS = [
   { id: "contributors", label: "Contributors" },
   { id: "metadata", label: "Metadata" },
   { id: "references", label: "References" },
+  { id: "identifiers", label: "Identifiers" },
   { id: "galleys", label: "Galleys" },
   { id: "permissions", label: "Permissions & Disclosure" },
   { id: "issue", label: "Issue" },
 ];
 
-export default function PublicationTabs({ submission, issues, sections, onUpdate = () => {} }: PublicationTabsProps) {
+export default function PublicationTabs({ submission, journal, issues, sections, onUpdate = () => {} }: PublicationTabsProps) {
   const [activeTab, setActiveTab] = useState("issue");
 
   return (
-    <div className="flex flex-col md:flex-row min-h-[600px] border border-[#ddd] bg-white">
+    <div className="flex flex-col md:flex-row min-h-[600px] border border-[#ddd] bg-white text-[#333]">
       {/* Left Sidebar Navigation - Vertical Tabs Style */}
       <div className="w-full md:w-56 flex-shrink-0 border-r border-[#ddd] bg-[#f8f8f8]">
         <nav className="flex flex-col">
@@ -71,6 +75,9 @@ export default function PublicationTabs({ submission, issues, sections, onUpdate
         )}
         {activeTab === "references" && (
             <PublicationReferencesPanel submission={submission} onUpdate={onUpdate} />
+        )}
+        {activeTab === "identifiers" && (
+            <PublicationIdentifiersPanel submission={submission} journal={journal} onUpdate={onUpdate} />
         )}
         {activeTab === "galleys" && (
             <PublicationGalleysPanel submission={submission} onUpdate={onUpdate} />

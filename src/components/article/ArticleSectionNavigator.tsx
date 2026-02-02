@@ -12,9 +12,11 @@ interface Section {
 export default function ArticleSectionNavigator({
   hasAbstract,
   hasKeywords,
+  hasReferences,
 }: {
   hasAbstract: boolean;
   hasKeywords: boolean;
+  hasReferences: boolean;
 }) {
   const [activeSection, setActiveSection] = useState<string>("");
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
@@ -23,7 +25,8 @@ export default function ArticleSectionNavigator({
     { id: "authors", label: "Authors" },
     ...(hasAbstract ? [{ id: "abstract", label: "Abstract" }] : []),
     ...(hasKeywords ? [{ id: "keywords", label: "Keywords" }] : []),
-  ], [hasAbstract, hasKeywords]);
+    ...(hasReferences ? [{ id: "references", label: "References" }] : []),
+  ], [hasAbstract, hasKeywords, hasReferences]);
 
   useEffect(() => {
     const handleScroll = () => {

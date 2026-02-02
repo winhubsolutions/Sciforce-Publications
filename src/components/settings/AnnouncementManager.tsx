@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Megaphone, Plus, Trash2, Edit2, Calendar, Globe, X, Bold, Italic as ItalicIcon, Link as LinkIcon, Image as ImageIcon, List, AlignLeft, Search, Eye } from "lucide-react";
+import { Trash2, Edit2, Calendar, Globe, X, Bold, Italic as ItalicIcon, Link as LinkIcon, Image as ImageIcon, List, Search } from "lucide-react";
 import { getAnnouncements, createAnnouncement, updateAnnouncement, deleteAnnouncement } from "@/app/actions/news-actions";
 import { format } from "date-fns";
 import Link from "next/link";
@@ -18,7 +18,7 @@ interface Announcement {
 }
 
 // Helper components for consistent OJS styling
-function OJSInput({ label, value, onChange, type = "text", help }: { label: string, value: string, onChange: (e: any) => void, type?: string, help?: string }) {
+function OJSInput({ label, value, onChange, type = "text", help }: { label: string, value: string, onChange: (e: React.ChangeEvent<HTMLInputElement>) => void, type?: string, help?: string }) {
   return (
     <div className="space-y-1">
       <label className="text-[13px] font-bold text-[#333]">{label}</label>
@@ -36,7 +36,7 @@ function OJSInput({ label, value, onChange, type = "text", help }: { label: stri
   )
 }
 
-function OJSTextArea({ label, value, onChange, help, height = "h-32" }: { label: string, value: string, onChange: (e: any) => void, help?: string, height?: string }) {
+function OJSTextArea({ label, value, onChange, help, height = "h-32" }: { label: string, value: string, onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => void, help?: string, height?: string }) {
    return (
       <div className="space-y-1">
           <label className="text-[13px] font-bold text-[#333]">{label}</label>
@@ -145,12 +145,9 @@ export default function AnnouncementManager({ journalId }: { journalId: string }
           content: formData.content,
           shortDescription: formData.shortDescription,
           dateExpire: formData.dateExpire ? new Date(formData.dateExpire) : undefined,
-          isPublic: formData.isPublic
+          isPublic: formData.isPublic,
+          sendEmail: formData.sendEmail
         });
-      }
-      
-      if (formData.sendEmail && !editingId) {
-          console.log("Triggering email notification...");
       }
 
       setIsModalOpen(false);

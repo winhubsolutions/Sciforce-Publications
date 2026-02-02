@@ -1,6 +1,7 @@
 import { ReactNode } from "react";
 import { Metadata } from "next";
 import { getJournalBySubdomain } from "@/lib/journal";
+import Providers from "@/components/Providers";
 
 export async function generateMetadata({ 
   params 
@@ -16,7 +17,7 @@ export async function generateMetadata({
     };
   }
 
-  const icons: any = [];
+  const icons: Metadata["icons"] = [];
   if (journal.faviconUrl) {
     icons.push({
       rel: "icon",
@@ -44,5 +45,5 @@ export async function generateMetadata({
  * This root layout is now a pass-through to let child groups handle their own styling
  */
 export default function JournalLayout({ children }: { children: ReactNode }) {
-  return <>{children}</>;
+  return <Providers>{children}</Providers>;
 }

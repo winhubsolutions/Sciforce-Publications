@@ -25,7 +25,7 @@ export async function getPotentialReviewers(journalId: string) {
   return reviewers;
 }
 
-export async function assignReviewer(submissionId: string, reviewerId: string, method: string = "DOUBLE_BLIND", stageId: SubmissionStage = SubmissionStage.REVIEW, round: number = 1) {
+export async function assignReviewer(submissionId: string, reviewerId: string, method: string = "DOUBLE_BLIND", stageId: SubmissionStage = SubmissionStage.REVIEW, round: number = 1, reviewFormId?: string) {
   // 1. Ensure ReviewRound exists
   const reviewRound = await prisma.reviewRound.upsert({
     where: {
@@ -48,8 +48,8 @@ export async function assignReviewer(submissionId: string, reviewerId: string, m
       submissionId,
       reviewerId,
       reviewRoundId: reviewRound.id,
+      reviewFormId,
       status: "PENDING",
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       reviewMethod: method as any,
       dateAssigned: new Date()
     }

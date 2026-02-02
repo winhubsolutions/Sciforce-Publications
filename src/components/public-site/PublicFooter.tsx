@@ -50,7 +50,7 @@ export default function PublicFooter({ siteTitle, content }: PublicFooterProps) 
           </div>
           
           <div className="flex flex-col md:flex-row justify-between items-center gap-4 text-xs font-medium">
-             <p>&copy; {new Date().getFullYear()} {siteTitle}. Powered by Open Journal Systems.</p>
+             <p>&copy; {new Date().getFullYear()} {siteTitle}. Powered by Wintech solutions.</p>
              <div className="flex gap-4">
                 <Link href="#" className="hover:text-white transition-colors">Privacy</Link>
                 <Link href="#" className="hover:text-white transition-colors">Terms</Link>

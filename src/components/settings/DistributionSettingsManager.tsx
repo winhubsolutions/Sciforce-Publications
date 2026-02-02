@@ -1,12 +1,29 @@
 "use client";
 
 import { useState } from "react";
-import { Save, CreditCard, Shield, Info, ExternalLink } from "lucide-react";
+import { Save, Shield, Info, ExternalLink } from "lucide-react";
+import { updateJournalSettings } from "@/lib/actions/journal";
+import { Prisma } from "@prisma/client";
 
-export default function DistributionSettingsManager() {
-  const [activeTab, setActiveTab] = useState("indexing");
-  const [customTags, setCustomTags] = useState("");
+export default function DistributionSettingsManager({ 
+  journalId, 
+  initialSettings 
+}: { 
+  journalId: string;
+  initialSettings: Prisma.JsonValue | any;
+}) {
+  const [activeTab, setActiveTab] = useState("license");
   const [saving, setSaving] = useState(false);
+  
+  // State for settings
+  const [settings, setSettings] = useState({
+    apc_amount: initialSettings?.apc_amount || 0,
+    apc_currency: initialSettings?.apc_currency || "USD",
+    license_url: initialSettings?.license_url || "http://creativecommons.org/licenses/by/4.0/",
+    copyright_holder: initialSettings?.copyright_holder || "Author",
+    indexing_tags: initialSettings?.indexing_tags || "",
+    apc_instructions: initialSettings?.apc_instructions || ""
+  });
 
   const tabs = [
     { id: 'license', label: 'License' },
@@ -17,10 +34,15 @@ export default function DistributionSettingsManager() {
 
   const handleSave = async () => {
     setSaving(true);
-    // Simulate save
-    await new Promise(resolve => setTimeout(resolve, 800));
-    setSaving(false);
-    alert("Distribution settings saved successfully.");
+    try {
+      await updateJournalSettings(journalId, settings);
+      alert("Distribution settings saved successfully.");
+    } catch (error) {
+      console.error(error);
+      alert("Failed to save settings.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -62,10 +84,14 @@ export default function DistributionSettingsManager() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-10">
                 <div className="space-y-3">
                   <label className="text-[10px] font-black text-slate-500 uppercase tracking-[0.1em]">Copyright Holder</label>
-                  <select className="ojs-input font-bold bg-slate-50 border-slate-200 focus:bg-white transition-all">
-                    <option>Author</option>
-                    <option>Journal</option>
-                    <option>Publisher</option>
+                  <select 
+                    className="ojs-input font-bold bg-slate-50 border-slate-200 focus:bg-white transition-all"
+                    value={settings.copyright_holder}
+                    onChange={(e) => setSettings({ ...settings, copyright_holder: e.target.value })}
+                  >
+                    <option value="Author">Author</option>
+                    <option value="Journal">Journal</option>
+                    <option value="Publisher">Publisher</option>
                   </select>
                 </div>
 
@@ -88,7 +114,8 @@ export default function DistributionSettingsManager() {
                 <input
                   type="text"
                   className="ojs-input font-mono bg-slate-50 border-slate-200 focus:bg-white transition-all"
-                  defaultValue="http://creativecommons.org/licenses/by/4.0/"
+                  value={settings.license_url}
+                  onChange={(e) => setSettings({ ...settings, license_url: e.target.value })}
                 />
                 <p className="text-[11px] text-slate-400 italic">
                   Recommended: <span className="text-slate-600 font-semibold">Creative Commons Attribution 4.0 International</span>
@@ -103,8 +130,8 @@ export default function DistributionSettingsManager() {
                 <label className="text-[10px] font-black text-slate-800 uppercase tracking-[0.1em]">Search Engine Indexing</label>
                 <textarea
                   rows={5}
-                  value={customTags}
-                  onChange={(e) => setCustomTags(e.target.value)}
+                  value={settings.indexing_tags}
+                  onChange={(e) => setSettings({ ...settings, indexing_tags: e.target.value })}
                   className="ojs-input min-h-[120px] resize-none border-slate-200 bg-slate-50/30 focus:bg-white focus:ring-2 focus:ring-blue-50 transition-all placeholder:text-slate-300"
                   placeholder="Custom tags for search engines (meta tags)..."
                 />
@@ -139,10 +166,14 @@ export default function DistributionSettingsManager() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div className="space-y-3">
                   <label className="text-[10px] font-black text-slate-500 uppercase tracking-[0.1em]">Currency</label>
-                  <select className="ojs-input font-bold bg-slate-50 border-slate-200">
-                    <option>USD ($)</option>
-                    <option>EUR (€)</option>
-                    <option>GBP (£)</option>
+                  <select 
+                    className="ojs-input font-bold bg-slate-50 border-slate-200"
+                    value={settings.apc_currency}
+                    onChange={(e) => setSettings({ ...settings, apc_currency: e.target.value })}
+                  >
+                    <option value="USD">USD ($)</option>
+                    <option value="EUR">EUR (€)</option>
+                    <option value="GBP">GBP (£)</option>
                   </select>
                 </div>
                 <div className="space-y-3">
@@ -155,16 +186,28 @@ export default function DistributionSettingsManager() {
                 </div>
               </div>
 
-              <div className="p-6 rounded-xl bg-slate-50/50 border border-slate-100 flex gap-5 items-start">
-                <div className="w-10 h-10 rounded-lg bg-blue-100 flex items-center justify-center shrink-0">
-                  <CreditCard className="w-5 h-5 text-[#007ab2]" />
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="space-y-3">
+                  <label className="text-[10px] font-black text-slate-500 uppercase tracking-[0.1em]">Article Processing Charge (APC)</label>
+                  <div className="relative">
+                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-bold">$</span>
+                    <input
+                      type="number"
+                      className="ojs-input pl-7 font-bold bg-slate-50 border-slate-200"
+                      value={settings.apc_amount}
+                      onChange={(e) => setSettings({ ...settings, apc_amount: parseFloat(e.target.value) })}
+                    />
+                  </div>
                 </div>
-                <div className="space-y-1">
-                  <p className="text-[12px] text-slate-800 font-black uppercase tracking-widest">Fee Configuration</p>
-                  <p className="text-[12px] text-slate-500 leading-relaxed">
-                    Manage Article Processing Charges (APC), Publication Fees, and Member Subscriptions. 
-                    Institutional payments can also be configured here.
-                  </p>
+                <div className="space-y-3">
+                  <label className="text-[10px] font-black text-slate-500 uppercase tracking-[0.1em]">Payment Instructions (Manual)</label>
+                  <input
+                    type="text"
+                    className="ojs-input text-[11px] font-bold bg-slate-50 border-slate-200"
+                    placeholder="e.g. Bank Transfer details..."
+                    value={settings.apc_instructions}
+                    onChange={(e) => setSettings({ ...settings, apc_instructions: e.target.value })}
+                  />
                 </div>
               </div>
             </div>

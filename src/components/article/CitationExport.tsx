@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { toCSL, generateAPA, generateMLA, generateChicago, generateBibTeX } from "@/lib/citation-utils";
+import { toCSL, generateAPA, generateMLA, generateChicago, generateBibTeX, generateRIS } from "@/lib/citation-utils";
 import { Download, Copy, Check } from "lucide-react";
 
 interface CitationExportProps {
@@ -9,15 +9,17 @@ interface CitationExportProps {
     id: string;
     title: string;
     author: { fullName: string };
+    authorsJson?: unknown;
     journal: { name: string; issn?: string | null; publisher?: string | null };
     issue?: { number: string; volume?: { number: number } } | null;
     doi?: string | null;
     datePublished?: Date | null;
+    pages?: string | null;
   };
 }
 
 export default function CitationExport({ article }: CitationExportProps) {
-  const [activeFormat, setActiveFormat] = useState<'apa' | 'mla' | 'chicago' | 'bibtex'>('apa');
+  const [activeFormat, setActiveFormat] = useState<'apa' | 'mla' | 'chicago' | 'bibtex' | 'ris'>('apa');
   const [copied, setCopied] = useState(false);
 
   const csl = toCSL(article);
@@ -26,7 +28,8 @@ export default function CitationExport({ article }: CitationExportProps) {
     apa: generateAPA(csl),
     mla: generateMLA(csl),
     chicago: generateChicago(csl),
-    bibtex: generateBibTeX(csl, `article_${article.id}`)
+    bibtex: generateBibTeX(csl, `article_${article.id}`),
+    ris: generateRIS(csl)
   };
 
   const handleCopy = () => {
@@ -36,11 +39,12 @@ export default function CitationExport({ article }: CitationExportProps) {
   };
 
   const handleDownload = () => {
+    const ext = activeFormat === 'ris' ? 'ris' : activeFormat === 'bibtex' ? 'bib' : 'txt';
     const blob = new Blob([citations[activeFormat]], { type: 'text/plain' });
     const url = window.URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `citation_${activeFormat}.txt`;
+    a.download = `citation_${activeFormat}.${ext}`;
     document.body.appendChild(a);
     a.click();
     window.URL.revokeObjectURL(url);
@@ -53,18 +57,18 @@ export default function CitationExport({ article }: CitationExportProps) {
         How to Cite
       </h3>
 
-      <div className="flex gap-2 mb-4 border-b border-slate-200">
-        {(['apa', 'mla', 'chicago', 'bibtex'] as const).map(format => (
+      <div className="flex gap-2 mb-4 border-b border-slate-200 overflow-x-auto pb-1 scrollbar-hide">
+        {(['apa', 'mla', 'chicago', 'bibtex', 'ris'] as const).map(format => (
           <button
             key={format}
             onClick={() => setActiveFormat(format)}
-            className={`px-3 py-2 text-xs font-bold uppercase tracking-wide transition-colors ${
+            className={`px-3 py-2 text-xs font-bold uppercase tracking-wide transition-colors whitespace-nowrap ${
               activeFormat === format
                 ? 'border-b-2 border-[#007ab2] text-[#007ab2]'
                 : 'text-slate-400 hover:text-slate-600'
             }`}
           >
-            {format === 'bibtex' ? 'BibTeX' : format.toUpperCase()}
+            {format === 'bibtex' ? 'BibTeX' : format === 'ris' ? 'RIS/EndNote' : format.toUpperCase()}
           </button>
         ))}
       </div>
