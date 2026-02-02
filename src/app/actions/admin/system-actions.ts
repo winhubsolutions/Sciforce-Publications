@@ -302,20 +302,30 @@ export async function getStorageStats() {
     
     async function walk(dir: string) {
         if (!existsSync(dir)) return;
-        const files = await fs.readdir(dir);
-        for (const file of files) {
-            const p = path.join(dir, file);
-            const stat = await fs.stat(p);
-            if (stat.isDirectory()) {
-                await walk(p);
-            } else {
-                totalSize += stat.size;
-                fileCount++;
+        try {
+            const files = await fs.readdir(dir);
+            for (const file of files) {
+                const p = path.join(dir, file);
+                try {
+                    const stat = await fs.stat(p);
+                    if (stat.isDirectory()) {
+                        await walk(p);
+                    } else {
+                        totalSize += stat.size;
+                        fileCount++;
+                    }
+                } catch (e) {
+                    // Ignore individual file stat errors
+                }
             }
+        } catch (e) {
+            // Ignore readdir errors
         }
     }
     
-    await walk(absolutePath);
+    if (existsSync(absolutePath)) {
+        await walk(absolutePath);
+    }
     
     return {
         totalSize,
@@ -340,25 +350,38 @@ export async function listStorageFiles(subPath: string = "") {
         return [];
     }
 
-    const entries = await fs.readdir(targetPath, { withFileTypes: true });
-    
-    return entries.map(entry => {
-        const fullPath = path.join(targetPath, entry.name);
-        const stats = statSync(fullPath);
-        return {
-            name: entry.name,
-            isDirectory: entry.isDirectory(),
-            size: entry.isDirectory() ? 0 : stats.size,
-            modifiedAt: stats.mtime,
-            path: path.join(subPath, entry.name).replace(/\\/g, '/')
-        };
-    }).sort((a, b) => (b.isDirectory ? 1 : 0) - (a.isDirectory ? 1 : 0) || a.name.localeCompare(b.name));
+    try {
+        const entries = await fs.readdir(targetPath, { withFileTypes: true });
+        
+        return entries.map(entry => {
+            const fullPath = path.join(targetPath, entry.name);
+            try {
+                const stats = statSync(fullPath);
+                return {
+                    name: entry.name,
+                    isDirectory: entry.isDirectory(),
+                    size: entry.isDirectory() ? 0 : stats.size,
+                    modifiedAt: stats.mtime,
+                    path: path.join(subPath, entry.name).replace(/\\/g, '/')
+                };
+            } catch (e) {
+                return null;
+            }
+        })
+
+        .filter((item): item is NonNullable<typeof item> => item !== null)
+        .sort((a, b) => (b.isDirectory ? 1 : 0) - (a.isDirectory ? 1 : 0) || a.name.localeCompare(b.name));
+    } catch (error) {
+        console.error("Failed to list files:", error);
+        return [];
+    }
 }
 
 export async function testStoragePermissions() {
     await ensureSuperAdmin();
     const storagePath = process.env.LOCAL_STORAGE_PATH || path.join(process.cwd(), "public", "uploads");
-    const testFile = path.join(path.resolve(storagePath), ".permission-test");
+    const absoluteRoot = path.resolve(storagePath);
+    const testFile = path.join(absoluteRoot, ".permission-test");
     
     const results = {
         readable: false,
@@ -368,6 +391,15 @@ export async function testStoragePermissions() {
     };
 
     try {
+        if (!existsSync(absoluteRoot)) {
+            try {
+                await fs.mkdir(absoluteRoot, { recursive: true });
+            } catch (mkdirErr: any) {
+                results.error = `Could not create upload directory: ${mkdirErr.message}`;
+                return results;
+            }
+        }
+
         // Test Write
         await fs.writeFile(testFile, "SciForce Storage Test");
         results.writeable = true;
@@ -380,7 +412,14 @@ export async function testStoragePermissions() {
         await fs.unlink(testFile);
         results.deletable = true;
     } catch (err: any) {
-        results.error = err.message;
+        // More friendly error for Vercel/Serverless
+        if (err.code === 'EROFS') {
+            results.error = "Read-only file system (Serverless Environment)";
+        } else if (err.code === 'ENOENT') {
+             results.error = "Directory does not exist and could not be created";
+        } else {
+            results.error = err.message;
+        }
     }
 
     return results;
