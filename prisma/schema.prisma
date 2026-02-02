@@ -140,6 +140,7 @@ model User {
   affiliation              String?
   country                  String?
   isSiteAdmin              Boolean                 @default(false)
+  isSuperUser              Boolean                 @default(false)
   twoFactorBackupCodes     String?
   twoFactorEnabled         Boolean                 @default(false)
   twoFactorSecret          String?
@@ -614,4 +615,45 @@ enum FileType {
   MANUSCRIPT
   APPENDIX
   SUPPLEMENTARY
+}
+
+model StorageConfig {
+  id        String   @id @default(cuid())
+  provider  String   // LOCAL, S3, GCS, AZURE, VERCEL_BLOB
+  config    Json     // credentials, bucket name, region, etc.
+  isActive  Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model AdminJob {
+  id          String    @id @default(cuid())
+  type        String    // DB_BACKUP, DB_RESTORE, DB_MIGRATE, STORAGE_MIGRATE
+  status      String    // PENDING, RUNNING, COMPLETED, FAILED
+  progress    Int       @default(0)
+  details     Json?     // input parameters
+  result      Json?     // success info or error message
+  logs        String?   @db.Text
+  startedAt   DateTime?
+  completedAt DateTime?
+  createdAt   DateTime  @default(now())
+}
+
+model DatabaseBackup {
+  id          String   @id @default(cuid())
+  filename    String
+  size        Int
+  storagePath String
+  status      String   @default("AVAILABLE") // AVAILABLE, DELETED
+  createdAt   DateTime @default(now())
+}
+
+model BackupSchedule {
+  id        String   @id @default(cuid())
+  frequency String   // DAILY, WEEKLY, MONTHLY
+  time      String   // HH:MM
+  keepCount Int      @default(7)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }

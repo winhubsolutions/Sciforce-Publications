@@ -1,0 +1,9 @@
+{
+  "name": "PrismaClientKnownRequestError",
+  "code": "P2022",
+  "clientVersion": "5.22.0",
+  "meta": {
+    "modelName": "User",
+    "column": "User.isSuperUser"
+  }
+}

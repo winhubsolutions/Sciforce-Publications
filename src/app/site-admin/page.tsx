@@ -1,8 +1,14 @@
-import prisma from "@/lib/prisma";
 import Link from "next/link";
-import { BookOpen, Users, FileText, ArrowRight } from "lucide-react";
+import prisma from "@/lib/prisma";
+import { getCurrentUser } from "@/lib/auth";
+import { BookOpen, Users, FileText, ArrowRight, ShieldAlert } from "lucide-react";
 
 export default async function SiteAdminDashboard() {
+  const user = await getCurrentUser();
+  const isSuperUser = !!user?.isSuperUser;
+  
+  if (!prisma) return <div>Database Connection Error</div>;
+
   const journalCount = await prisma.journal.count();
   const userCount = await prisma.user.count();
   const submissionCount = await prisma.submission.count();
@@ -65,6 +71,35 @@ export default async function SiteAdminDashboard() {
             </Link>
         </div>
       </div>
+
+      {isSuperUser && (
+        <div className="mt-8 bg-white rounded-lg shadow-sm border border-slate-200 overflow-hidden">
+            <div className="px-6 py-4 border-b border-slate-200 bg-slate-50/50 flex justify-between items-center">
+                <div className="flex items-center gap-2">
+                    <ShieldAlert className="w-5 h-5 text-blue-600" />
+                    <h3 className="font-bold text-slate-800 uppercase tracking-tight">System Infrastructure</h3>
+                </div>
+                <span className="text-[10px] font-black text-blue-600 border border-blue-100 px-2 py-0.5 rounded uppercase tracking-widest">Master Access</span>
+            </div>
+            <div className="p-8 flex flex-col md:flex-row items-center justify-between gap-6">
+                <div className="max-w-xl">
+                    <h4 className="text-xl font-bold text-slate-900 mb-2 tracking-tight">Operational Management Console</h4>
+                    <p className="text-slate-500 text-sm leading-relaxed">
+                        Access technical controls for database integrity, storage nodes, 
+                        and system-wide diagnostics. 
+                        <strong> Exclusively for the technical team.</strong>
+                    </p>
+                </div>
+                <Link 
+                    href="/superadmin" 
+                    className="flex items-center gap-3 bg-blue-600 hover:bg-blue-700 text-white px-8 py-4 rounded-lg font-bold text-sm transition-all shadow-md shadow-blue-600/10 whitespace-nowrap"
+                >
+                    Open Console
+                    <ArrowRight className="w-4 h-4" />
+                </Link>
+            </div>
+        </div>
+      )}
     </div>
   );
 }

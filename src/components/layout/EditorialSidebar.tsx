@@ -73,7 +73,6 @@ export default function EditorialSidebar({ journalName, journalId }: { journalNa
               <SidebarLink onClick={closeMobileMenu} active={isActive(`/dashboard/editor/announcements`)} href={`/dashboard/editor/announcements`} label="Announcements" icon={<Megaphone className="w-4 h-4" />} />
 
               <SidebarLink onClick={closeMobileMenu} active={isActive(`/dashboard/editor/settings/journal?tab=doi`)} href={`/dashboard/editor/settings/journal?tab=doi`} label="DOIs" icon={<Fingerprint className="w-4 h-4" />} />
-              <SidebarLink onClick={closeMobileMenu} active={isActive(`/dashboard/editor/institutions`)} href={`/dashboard/editor/institutions`} label="Institutions" icon={<Landmark className="w-4 h-4" />} />
               <SidebarLink onClick={closeMobileMenu} active={isActive(`/dashboard/editor/subscriptions`)} href={`/dashboard/editor/subscriptions`} label="Subscriptions" icon={<Users className="w-4 h-4" />} />
               {hasAdminAccess && (
                   <SidebarLink onClick={closeMobileMenu} active={isActive(`/dashboard/editor/payments`)} href={`/dashboard/editor/payments`} label="Payments" icon={<CreditCard className="w-4 h-4" />} />

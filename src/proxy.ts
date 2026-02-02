@@ -69,7 +69,13 @@ export async function proxy(request: NextRequest) {
 
   // 2. Perform Internal Redirection (Rewriting)
   let response;
-  if (subdomain && !pathname.startsWith('/_next') && !pathname.startsWith('/api')) {
+  const isGlobalRoute = pathname.startsWith('/site-admin') || 
+                        pathname.startsWith('/superadmin') ||
+                        pathname.startsWith('/api') ||
+                        pathname.startsWith('/_next') ||
+                        pathname.startsWith('/uploads');
+
+  if (subdomain && !isGlobalRoute) {
     url.pathname = `/${subdomain}${pathname}`;
     response = NextResponse.rewrite(url, {
       request: {

@@ -27,7 +27,9 @@ async function main() {
           affiliation: "JBME Editorial Office",
           country: "US",
           isSiteAdmin: true,
-        },
+          isSuperUser: true,
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        } as any,
       });
   
       const editorEmail = "editor@jbme.org";

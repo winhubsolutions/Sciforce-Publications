@@ -6,6 +6,7 @@ import { getServerSession } from "next-auth/next";
 import { User, UserJournalRole, Journal } from "@prisma/client";
 
 export type UserWithRoles = User & {
+  isSuperUser: boolean;
   twoFactorEnabled: boolean;
   twoFactorSecret: string | null;
   twoFactorBackupCodes: string | null;
@@ -13,6 +14,12 @@ export type UserWithRoles = User & {
     journal: Journal;
   })[];
 };
+
+interface RawDBUser extends User {
+  isSuperUser: boolean;
+  twoFactorEnabled: boolean;
+  isSiteAdmin: boolean;
+}
 
 export const authOptions: NextAuthOptions = {
   providers: [
@@ -28,16 +35,8 @@ export const authOptions: NextAuthOptions = {
         }
 
         // Find user by email
-        const user = await prisma.user.findUnique({
-          where: { email: credentials.email },
-          include: {
-            roles: {
-              include: {
-                journal: true
-              }
-            }
-          }
-        }) as UserWithRoles | null;
+        const users = await prisma.$queryRaw`SELECT * FROM "User" WHERE email = ${credentials.email} LIMIT 1` as RawDBUser[];
+        const user = users[0];
 
         if (!user) {
           return null;
@@ -63,13 +62,20 @@ export const authOptions: NextAuthOptions = {
           };
         }
 
+        // Fetch roles separately since we used a raw query for user
+        const roles = await prisma.userJournalRole.findMany({
+          where: { userId: user.id },
+          include: { journal: true }
+        });
+
         // Return user object (will be stored in session)
         return {
           id: user.id,
           email: user.email,
           name: user.fullName,
-          isSiteAdmin: user.isSiteAdmin,
-          roles: user.roles.map(r => ({
+          isSiteAdmin: !!user.isSiteAdmin,
+          isSuperUser: !!user.isSuperUser,
+          roles: roles.map((r) => ({
             role: r.role,
             journalId: r.journalId,
             journalName: r.journal.name
@@ -84,6 +90,7 @@ export const authOptions: NextAuthOptions = {
       if (user) {
         token.id = user.id;
         token.isSiteAdmin = user.isSiteAdmin;
+        token.isSuperUser = user.isSuperUser;
         token.roles = user.roles;
         token.requires2FA = user.requires2FA;
       }
@@ -100,6 +107,7 @@ export const authOptions: NextAuthOptions = {
       if (token && session.user) {
         session.user.id = token.id;
         session.user.isSiteAdmin = token.isSiteAdmin;
+        session.user.isSuperUser = token.isSuperUser;
         session.user.roles = token.roles;
         session.user.requires2FA = token.requires2FA;
       }
@@ -131,16 +139,39 @@ export async function getCurrentUser(): Promise<UserWithRoles | null> {
     return null;
   }
 
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-    include: {
-      roles: {
-        include: {
-          journal: true
-        }
-      }
-    }
-  }) as UserWithRoles | null;
+  const users = await prisma.$queryRaw`SELECT * FROM "User" WHERE id = ${userId} LIMIT 1` as RawDBUser[];
+  const user = users[0];
 
+  if (!user) {
+    return null;
+  }
+
+  // Fetch roles separately since we are using raw query for the user
+  const roles = await prisma.userJournalRole.findMany({
+    where: { userId: user.id },
+    include: { journal: true }
+  });
+
+  return {
+    ...user,
+    roles
+  } as UserWithRoles;
+}
+
+// Helper to ensure user is a site admin
+export async function ensureAdmin() {
+  const user = await getCurrentUser();
+  if (!user || !user.isSiteAdmin) {
+    throw new Error("Unauthorized: Site Admin access required.");
+  }
+  return user;
+}
+
+// Helper to ensure user is a Super Admin (Technical Team only)
+export async function ensureSuperAdmin() {
+  const user = await getCurrentUser();
+  if (!user || !user.isSuperUser) {
+    throw new Error("Unauthorized: Super User (Technical Team) access required.");
+  }
   return user;
 }

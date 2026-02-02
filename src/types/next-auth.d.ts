@@ -5,6 +5,7 @@ declare module "next-auth" {
   interface User {
     id: string;
     isSiteAdmin?: boolean;
+    isSuperUser?: boolean;
     requires2FA?: boolean;
     roles?: {
       role: string;
@@ -22,6 +23,7 @@ declare module "next-auth/jwt" {
   interface JWT {
     id: string;
     isSiteAdmin?: boolean;
+    isSuperUser?: boolean;
     requires2FA?: boolean;
     roles?: {
       role: string;
